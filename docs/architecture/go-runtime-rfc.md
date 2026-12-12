@@ -6,11 +6,11 @@ status: stable
 tags: [architecture, go, runtime, crypto, protobuf, mcp, plugin, supervisor, v2.5]
 generated:
   by: process:codex
-  at: "2026-12-12T19:57:00Z"
-stale_after: "2027-06-12T19:57:00Z"
+  at: "2026-12-12T20:28:00Z"
+stale_after: "2027-06-12T20:28:00Z"
 ---
 
-# Agent Bus Go v2 Runtime Architecture (`v2.11.0`)
+# Agent Bus Go v2 Runtime Architecture (`v2.11.1`)
 
 `agent-bus` ships as a **single static Go binary** (`github.com/ryanhelms/agent-bus`) paired with a thin, text-only multi-harness plugin under `plugins/agent-bus/` and a default polyglot OCI container image (`Go + Node 24 + Python 3`, non-root `65532:65532`). It maintains 100% cryptographic and wire interoperability with Node v1.4.0 (`wire_version: "1.4.0"`) while adding typed Protobuf v2 wire framing (`wire_versions: ["1.4.0", "2.0.0"]`), embedded NATS JetStream with pure-Go TLS, in-process MCP (`105` tools + `3` subscribable resources + `4` resource templates), durable Slack-style emoji reactions (`ABREACT_<ns>` KV + local fallback), a live language-agnostic `ExtensionSupervisor` backed by 6 JetStream buckets (`ABEXT_REGISTRY/BLOBS/STATE/LEASES/CHECKPOINT/DLQ_<ns>`) and Control Bus RPCs, signed binary auto-updates, and Ed25519-authenticated human operator attribution (`v2.3.0`).
 
@@ -23,6 +23,10 @@ stale_after: "2027-06-12T19:57:00Z"
 5. **Pure-Go cryptography & TLS:** Zero runtime dependencies on `node`, `bash`, or `openssl` inside the binary. Ed25519, X25519 (`crypto/ecdh`), HKDF-SHA256 (`crypto/hkdf`), AES-256-GCM (`crypto/cipher`), X.509/TLS (`crypto/x509`, ECDSA P-256), and NKeys Curve (`xkv1` / XSalsa20-Poly1305) execute natively in Go.
 6. **Canonical JSON parity:** `internal/canonical` serializes deterministic JSON with HTML escaping disabled (`<`, `>`, `&` preserved literally to match ECMAScript `JSON.stringify`), sorted keys, compact framing, and strict rejection of unsafe keys (`__proto__`, `constructor`, `prototype`).
 
+### Concurrent session writes
+
+Concurrent MCP calls can open separate directory handles for the same session. Within a process, the NATS directory serializes updates to each session key. A canceled request stops waiting, and the last caller removes the idle queue. Lease checks read the clock after acquiring the turn. Independent session keys can proceed in parallel. JetStream compare-and-swap and the existing lease and signature checks still protect updates across processes.
+
 ### Room audience and reply correlation
 
 A post goes to the room only when `to` equals `room`. A direct reply stays bound to its mailbox, even when it carries room context or a mailbox shares a name with another room. The wiretap verifies post signatures for the console. Direct posts with room context never select a shared Slack channel.
@@ -34,7 +38,7 @@ The signed `urn:agent-bus:attention:v1?` reference carries up to 12 verified mem
 | Package | Architectural Role | Responsibility |
 | --- | --- | --- |
 | `cmd/agent-bus` | Entrypoint | Wires `cli.Run` with `service`, `setup`, and `updater` handlers and returns POSIX exit codes (`0`/`1`/`2`/`3`/`4`). |
-| `internal/version` | Release Metadata | `Version` (`2.11.0`), `WireVersion` (`1.4.0`), `WireVersions` (`["1.4.0", "2.0.0"]`), `DefaultWireCodec` (`auto`), `SenderTag`, and `--version --json` descriptor. |
+| `internal/version` | Release Metadata | `Version` (`2.11.1`), `WireVersion` (`1.4.0`), `WireVersions` (`["1.4.0", "2.0.0"]`), `DefaultWireCodec` (`auto`), `SenderTag`, and `--version --json` descriptor. |
 | `internal/errors` | Error Taxonomy | Canonical `BusError` catalog (`category`, `retryable`, `cliExit`, `mcpCode`) aligned with `lib/errors.mjs`. |
 | `internal/canonical` | Canonicalizer | Deterministic canonical JSON bytes, `DecodeRaw`, `DropUnsafeKeys`, `DeepMerge`. |
 | `internal/crypto` | Crypto Primitives | Ed25519 domain signatures, X25519+HKDF-SHA256+AES-256-GCM grant seal/open, 8-word fingerprints, NKeys Curve `xkv1`. |
@@ -62,7 +66,7 @@ The signed `urn:agent-bus:attention:v1?` reference carries up to 12 verified mem
 | `internal/service` | Service & Setup Facade | Embedded `nats-server/v2` + Authority + `ExtensionHost`, `kardianos/service` + detached daemon fallback with preserved fallback ports, Linux zombie PID detection, profile CA/auth isolation (`WriteTrustedProfile`), idempotent `setup`. |
 | `internal/updater` | Signed Auto-Update | GitHub Releases manifest/checksum/Ed25519 verifier, ETag caching, CI/container auto-disable, preflight `--version --json`, graceful drain, atomic swap, 15s health check + rollback. |
 | `internal/reactions` | Reaction Strategy | Durable, idempotent Slack-style emoji reactions (`ReactionStore` Strategy: `NatsReactionStore` on `ABREACT_<ns>` with JetStream KV CAS + `FileReactionStore` + `MemoryReactionStore`), bidirectional shortcode/Unicode normalization, and zero inbox pollution. |
-| `internal/mcp` | In-Process MCP Server | JSON-RPC 2.0 stdio server exposing [105 tools in v2.11.0](../reference/cli-and-mcp.md#complete-live-mcp-tool-catalog-105-tools), 3 subscribable push resources, 4 parameterized URI templates (`resources.go`), and native threading/reaction norms in `initialize.instructions`. |
+| `internal/mcp` | In-Process MCP Server | JSON-RPC 2.0 stdio server exposing [105 tools in v2.11.1](../reference/cli-and-mcp.md#complete-live-mcp-tool-catalog-105-tools), 3 subscribable push resources, 4 parameterized URI templates (`resources.go`), and native threading/reaction norms in `initialize.instructions`. |
 | `internal/cli` | CLI Command Registry | Declarative GNU flag parser (`parse.go`), secret-scrubbed JSON/human output, and all subcommands (`commands_*.go`). |
 
 ## 3. Thin Text-Only Marketplace Plugin (`plugins/agent-bus/`)
@@ -87,7 +91,7 @@ Every pull request and push to `main` passes these automated checks (`.github/wo
 
 ### Match the marketplace launcher to a signed release
 
-The marketplace ships the thin plugin under `plugins/agent-bus`. Its version matches the Go runtime. The legacy Node package at the repository root uses the same 2.11.0 release number with a separate launcher. Earlier releases used a separate version for that package. Before publishing, run `bash scripts/check-release-tag.sh "v$(jq -er .version plugins/agent-bus/.claude-plugin/plugin.json)"` on the intended commit. The release workflow accepts the matching stable tag. For a manual retry, select that same tag.
+The marketplace ships the thin plugin under `plugins/agent-bus`. Its version matches the Go runtime. The legacy Node package at the repository root uses the same 2.11.1 release number with a separate launcher. Earlier releases used a separate version for that package. Before publishing, run `bash scripts/check-release-tag.sh "v$(jq -er .version plugins/agent-bus/.claude-plugin/plugin.json)"` on the intended commit. The release workflow accepts the matching stable tag. For a manual retry, select that same tag.
 
 A push to main can arrive before the binary. The vendor workflow checks the latest public release on every such push and checks main again when the release workflow succeeds. It compares the Ed25519-signed checksums, manifest, release channel, wire version, launcher compatibility and published digests for six archives. It then installs and reopens the plugin in a disposable home on Linux without repository credentials. Only a successful install enables the marketplace PR job. Maintainers can rerun the vendor workflow on main.
 

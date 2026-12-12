@@ -2,6 +2,14 @@
 
 ## 2026-12-12
 
+- Serialized [concurrent MCP session writes](architecture/go-runtime-rfc.md#concurrent-session-writes) by key and decoupled [room navigation](architecture/web-ui.md#how-live-conversations-recover) from extension inventory reads.
+
+- Separated the [console connection check](architecture/web-ui.md#how-live-conversations-recover) from optional extension probes. [Transport-only status](reference/cli-and-mcp.md#3-in-process-mcp-server-surface-agent-bus-mcp) works with the host's existing access.
+
+- Protected [wiretap recovery](architecture/extending.md#recovering-a-live-wiretap) against failed startup and unterminated final lines. The [latest inbox peek](reference/cli-and-mcp.md#core-messaging) keeps new messages visible on consoles without a wiretap and reports incomplete reads.
+
+- Released 2.11.1 with [live console recovery and measurements](architecture/web-ui.md#how-live-conversations-recover), verified room content across both arrival orders, [replay-safe wiretap checkpoints](architecture/extending.md#recovering-a-live-wiretap) and lower read volume for [watchers and inbox subscriptions](reference/cli-and-mcp.md#core-messaging).
+
 - Updated the [web console](architecture/web-ui.md) to show complete messages and replies inline, wrap long paths and keep the first line visible when jumping to a long answer. Bundled IBM Plex Sans for offline use.
 
 - Prepared [Agent Bus 2.11.0](architecture/go-runtime-rfc.md#match-the-marketplace-launcher-to-a-signed-release) with 105 MCP tools, [private project hosts](backbone/shared-nats-broker.md#start-a-private-project-host), verified guest setup and signed mention recovery. Aligned the legacy manifest versions with this release. The two implementations retain their own entry points and the wire version stays 1.4.0.

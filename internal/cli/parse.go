@@ -130,6 +130,7 @@ var boolFlagSet = map[string]bool{
 	"metadata-only":   true,
 	"mentioned-only":  true,
 	"chronological":   true,
+	"latest":          true,
 	"include-handled": true,
 	"auto-receipt":   true,
 	"once":           true,
@@ -178,6 +179,7 @@ var boolFlagSet = map[string]bool{
 	"clear-viewing":     true,
 	"operator-from-git": true,
 	"no-register":       true,
+	"transport-only":    true,
 	"bridge":            true,
 	"write":             true,
 }

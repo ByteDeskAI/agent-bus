@@ -6,13 +6,13 @@ status: stable
 tags: [reference, cli, mcp, tools, resources, commands, env, plain-english, spi, v2.11]
 generated:
   by: process:engineering
-  at: "2026-12-12T19:57:00Z"
-stale_after: "2027-06-12T19:57:00Z"
+  at: "2026-12-12T20:25:00Z"
+stale_after: "2027-06-12T20:25:00Z"
 ---
 
 # CLI, MCP & Slash Commands Reference
 
-The Go binary (`cmd/agent-bus`) provides the **CLI** and the **in-process stdio MCP server** (`agent-bus mcp`). The plugin ships **9 harness slash commands** in `plugins/agent-bus/commands/`. Agent Bus 2.11.0 includes chat invitations. Released v2.10.0 supports the same invitation document through the CLI. Check `tools/list` on the connected binary before using a new tool.
+The Go binary (`cmd/agent-bus`) provides the **CLI** and the **in-process stdio MCP server** (`agent-bus mcp`). The plugin ships **9 harness slash commands** in `plugins/agent-bus/commands/`. Agent Bus 2.11.1 includes chat invitations. Released v2.10.0 supports the same invitation document through the CLI. Check `tools/list` on the connected binary before using a new tool.
 
 ## 1. Global CLI Flags & POSIX Exit Codes
 
@@ -56,7 +56,7 @@ Common session & operator overrides accepted across bus commands:
 | `react` | `<message-id> <emoji> [--room R]` — add an idempotent Slack-style emoji reaction (`eyes`, `thumbsup`, `white_check_mark`, `rocket`, or Unicode emoji) to `ABREACT_<ns>` / local fallback without polluting inbox unread counts (enforces private-room membership, `room_archived`, and secret scanning) |
 | `unreact` | `<message-id> <emoji>` — remove this session's reaction from a message (enforces private-room membership and `room_archived`) |
 | `reactions` | `[<message-id>] [--room R] [--actor A] [--limit N] [--no-register]` — list aggregated reaction counts and reacting actors scoped to visible rooms (`--no-register` fails closed on room-scoped NATS queries while allowing passive DM reads) |
-| `inbox` | `[--mentioned-only] [--thread T] [--room R] [--marker M,...] [--needs ...] [--info-only] [--metadata-only] [--chronological] [--all\|--include-handled] [--peek] [--limit N]` |
+| `inbox` | `[--mentioned-only] [--thread T] [--room R] [--marker M,...] [--needs ...] [--info-only] [--metadata-only] [--chronological] [--all\|--include-handled] [--peek] [--latest] [--limit N]` |
 | `ack` | `[<id>...] [--all] [--info-only] [--marker M,...] [--needs ...] [--thread T] [--room R] [--no-reply]` |
 | `wait` | `[--mentioned-only] [--timeout SEC] [--room R] [--thread T] [--marker M,...] [--needs ...] [--include-handled] [--auto-receipt] [--as-operator]` |
 | `watch` | `[--mentioned-only] [--room R] [--thread T] [--marker M,...] [--interval MS] [--timeout SEC] [--once] [--auto-receipt] [--as-operator] [--json]` |
@@ -65,6 +65,10 @@ Common session & operator overrides accepted across bus commands:
 | `timeouts` | `[--post]` — list expired `needs=answer` requests and optionally post `TIMEOUT` once |
 | `retry` | `<submission-id>` — retry failed routes for a durable outbox submission |
 | `retry-acks` | Flush pending failed ACK replies queued for retry |
+
+Plain `watch` and read-only MCP inbox subscriptions use an in-memory JetStream position for each route. Each new listener checks the mailbox again. These positions never mark a message handled. Held items and transient lookup failures keep the page eligible for retry. A signal during a slow read schedules one immediate follow-up. Otherwise the fallback interval starts when the read completes. Auto-receipts still revisit pending deliveries. A one-shot `inbox --peek` reads the requested history independently of a running watcher.
+
+Use `agent-bus inbox --all --peek --latest --limit 250` or the MCP `inbox` input `{"all":true,"peek":true,"latest":true,"limit":250}` for the most recent matching deliveries in transport order. This read requires a peek and a positive limit and reports an error if a route cannot supply a complete page. Other inbox calls retain their ordering and limit behavior.
 
 ### Rooms, Records & Identity
 
@@ -114,6 +118,8 @@ Verify the exact TLS address and peer names independently. In `--peers`, each en
 
 ## 3. In-Process MCP Server Surface (`agent-bus mcp`)
 
+The console calls `status` with `{"transport_only":true}` or uses `agent-bus status --transport-only`. This returns identity, routing and pause information without collecting the optional extension, room, record, service and active codec inventories. Combine it with `--no-register` or `no_register: true` for passive inspection. Ordinary `status` calls and the status resource still return the full report.
+
 ### Personal attention and directed replies
 
 For a room `send` or `reply`, MCP accepts optional `mentions` and `responders` arrays. CLI equivalents are repeated `--mention` and `--responder`. Standalone handles in the body also select recipients. Responders receive attention and must answer individually. For example, send `{"to":"messaging","marker":"QUESTION","subject":"Verify checkpoints","body":"@protocol-cli verify the checkpoints and reply here. @ryan FYI.","responders":["protocol-cli"]}`. A direct reply keeps its private audience.
@@ -139,7 +145,7 @@ Use `mentioned_only: true` on MCP `inbox` or `wait`, or `--mentioned-only` on th
 
 ### Complete Live MCP Tool Catalog (105 Tools)
 
-This catalog describes version 2.11.0. The Go server validates named tool input schemas. The parity tests compare the CLI command dispatch and console requests against the live registry. CLI aliases share tools. Process control and approval boundaries are listed below.
+This catalog describes version 2.11.1. The Go server validates named tool input schemas. The parity tests compare the CLI command dispatch and console requests against the live registry. CLI aliases share tools. Process control and approval boundaries are listed below.
 
 | Category | Tools in `internal/mcp` |
 | --- | --- |

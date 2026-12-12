@@ -492,6 +492,12 @@ func TestCLIStatusPausedAllMetadataAndNoRegisterReadOnlyMode(t *testing.T) {
 	if _, hasIdent := st0["identity"]; hasIdent {
 		t.Fatalf("expected no identity registered under --no-register, got %+v", st0["identity"])
 	}
+	code, out, errOut = runCLITest(t, repo, roEnv, "", "status", "--no-register", "--transport-only", "--json")
+	var transport map[string]json.RawMessage
+	if code != ExitOK || json.Unmarshal([]byte(out), &transport) != nil || transport["adapters"] == nil ||
+		transport["extensions"] != nil || transport["identity"] != nil {
+		t.Fatalf("unexpected transport status %s %s", out, errOut)
+	}
 
 	roEnvFlag := map[string]string{
 		"HOME":                  home,
@@ -674,6 +680,19 @@ func TestInboxChronologicalClearRefsAndAckPartialExitCode(t *testing.T) {
 	var r3 map[string]any
 	_ = json.Unmarshal([]byte(out3), &r3)
 	idAckTarget, _ := r3["envelope"].(map[string]any)["id"].(string)
+
+	code, latest, errOut := runCLITest(t, repo, envBeta, "", "inbox", "--all", "--peek", "--latest", "--limit", "2", "--json")
+	type inboxRow struct {
+		ID string `json:"id"`
+	}
+	var page []inboxRow
+	if code != ExitOK || json.Unmarshal([]byte(latest), &page) != nil || len(page) != 2 || page[0].ID != idAct || page[1].ID != idAckTarget {
+		t.Fatalf("latest inbox page: %s %s", latest, errOut)
+	}
+	code, _, _ = runCLITest(t, repo, envBeta, "", "inbox", "--latest", "--limit", "2", "--json")
+	if code != ExitUsage {
+		t.Fatalf("latest without peek returned exit %d, want usage error", code)
+	}
 
 	// Temporarily forbid beta from sending ACK so FlushAcks fails and retains the queued ACK intent.
 	writeCfg([]string{"PROGRESS"})
