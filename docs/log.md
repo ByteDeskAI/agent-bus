@@ -1,5 +1,11 @@
 # Documentation Log
 
+## 2026-12-12
+
+- Updated the [documentation site](architecture/go-runtime-rfc.md#maintaining-the-documentation-site) to use the shared Helms styles, self-hosted fonts and optional guide navigation. The default landing page keeps the Agent Bus marketplace links.
+- Documented `npm run sync:deps -- --dry-run` from `site/`. Failed package lookups leave all manifests unchanged. Direct dependency updates require successful verification and a GitHub App token. Otherwise the workflow opens or updates a pull request.
+- Aligned the local dependency preview with the workflow. Both check only `site/`. Regenerating the workflow preserves that scope and `direct` mode.
+
 ## 2026-12-11
 
 - Rebuilt the portable Web UI (`ui/`) console as an agent-first chat tool on the Helms design system (`@ryanhelms/tokens` `^0.15.0`, `@ryanhelms/ui` `^0.19.0` with its `console-kit.css` layer). Home is a conversation: the sidebar holds Mailbox, Rooms, Direct and Bus views; Trace became rooms and direct lines, and Peers became Agents and operators. Envelopes sit on a bus rail with sender tiles, marker chips and threaded replies. The composer starts with the marker and counts the longest sentence. Reply mode switches off To, Subject, Needs and TTL and says why. A paused bus shows a banner in words, and risky actions confirm inline. Every earlier view and action stays reachable. Removed the local token and font copies (`ui/src/styles/{tokens,base,atoms,molecules,organisms,templates}.css`, `ui/src/assets/fonts/`). Fixed ten console defects: ignored reply fields, errors shown only in the composer, a stale composer marker, a stale extension detail response, one shared busy flag for every extension button, empty `<p>` empty states, `aria-selected` on table rows without a grid role, no focus management in confirm buttons, no live region for copy feedback, and the unused `isLagging` and `--dur-short`. CI, `publish-ui`, `release` and `ui/Dockerfile` now read GitHub Packages with `NODE_AUTH_TOKEN` (`ui/.npmrc`). Updated `docs/architecture/web-ui.md`.

@@ -1,16 +1,8 @@
-import { useEffect, useState } from 'react';
-import { PluginSiteTemplate } from '@ryanhelms/ui';
-import {
-  DocsBrowser,
-  DocsSearchModal,
-  useDocsRouter,
-  type DocsVirtualModule,
-} from '@ryanhelms/docs';
+import type { ReactElement } from 'react';
 import docsBundle from 'virtual:plugin-docs';
-import rawConfig from '../plugin.site.json';
-import type { PluginSiteConfig, PluginVersionMeta } from './types';
-
-const siteConfig = rawConfig as PluginSiteConfig;
+import siteConfig from '../plugin.site.json';
+import { GuideSite, type GuideExtension, type GuideSiteProps } from './templates/GuideSite';
+import type { PluginVersionMeta } from './types';
 
 const FALLBACK_META: PluginVersionMeta = {
   name: siteConfig.name,
@@ -22,71 +14,42 @@ const FALLBACK_META: PluginVersionMeta = {
   source: 'plugin.site.json',
 };
 
-export interface AppProps {
-  config?: PluginSiteConfig;
-  meta?: PluginVersionMeta;
-  docs?: DocsVirtualModule;
+const MARKETPLACE_ACTION = { label: 'Extension Marketplace', href: '/marketplace' };
+const MARKETPLACE_LINKS = {
+  extraNavLinks: [{ label: 'Marketplace', href: MARKETPLACE_ACTION.href, reload: true }],
+  extraFooterLinks: [
+    { ...MARKETPLACE_ACTION, reload: true },
+    { label: 'Signed Extension Index', href: '/marketplace/index.json', reload: true },
+  ],
+  heroExtraAction: MARKETPLACE_ACTION,
+} satisfies Pick<GuideSiteProps, 'extraNavLinks' | 'extraFooterLinks' | 'heroExtraAction'>;
+
+// The optional guide shell takes its links from the extension.
+function withMarketplace(extension: GuideExtension): GuideExtension {
+  return {
+    ...extension,
+    navigation: [...extension.navigation, ...MARKETPLACE_LINKS.extraNavLinks],
+    footerLinks: [...(extension.footerLinks ?? []), ...MARKETPLACE_LINKS.extraFooterLinks],
+  };
 }
 
-export function App({ config = siteConfig, meta, docs = docsBundle }: AppProps = {}) {
-  const versionMeta: PluginVersionMeta =
-    meta ?? (typeof __PLUGIN_META__ !== 'undefined' ? __PLUGIN_META__ : FALLBACK_META);
+export type AppProps = Partial<Pick<GuideSiteProps, 'config' | 'meta' | 'docs' | 'extension' | 'fleet'>>;
 
-  const { route, isDocs, navigate } = useDocsRouter();
-  const [searchOpen, setSearchOpen] = useState(false);
-
-  // Support Cmd/Ctrl+K search shortcut even while browsing the landing page
-  useEffect(() => {
-    if (isDocs) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setSearchOpen(true);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isDocs]);
-
-  const hasDocs = docs.manifest.conceptCount > 0;
-
+export function App({
+  config = siteConfig,
+  meta = typeof __PLUGIN_META__ !== 'undefined' ? __PLUGIN_META__ : FALLBACK_META,
+  docs = docsBundle,
+  extension,
+  fleet,
+}: AppProps = {}): ReactElement {
   return (
-    <>
-      <PluginSiteTemplate
-        config={config}
-        meta={versionMeta}
-        hasDocs={hasDocs}
-        docsConceptCount={docs.manifest.conceptCount}
-        isDocsView={isDocs}
-        onNavigate={navigate}
-        onSearchClick={hasDocs ? () => setSearchOpen(true) : undefined}
-        extraNavLinks={[{ label: 'Marketplace', href: '/marketplace', reload: true }]}
-        extraFooterLinks={[
-          { label: 'Extension Marketplace', href: '/marketplace', reload: true },
-          { label: 'Signed Extension Index', href: '/marketplace/index.json', reload: true },
-        ]}
-        heroExtraAction={{ label: 'Extension Marketplace', href: '/marketplace' }}
-        docsView={
-          <DocsBrowser
-            manifest={docs.manifest}
-            route={route}
-            onNavigate={navigate}
-            inlineConcepts={docs.inlineConcepts}
-            initialSearchIndex={docs.searchIndex}
-            searchOpen={searchOpen}
-            onSearchOpenChange={setSearchOpen}
-          />
-        }
-      />
-      {!isDocs && hasDocs && (
-        <DocsSearchModal
-          open={searchOpen}
-          onClose={() => setSearchOpen(false)}
-          manifest={docs.manifest}
-          initialSearchIndex={docs.searchIndex}
-          onNavigate={navigate}
-        />
-      )}
-    </>
+    <GuideSite
+      config={config}
+      meta={meta}
+      docs={docs}
+      extension={extension && withMarketplace(extension)}
+      fleet={fleet}
+      {...MARKETPLACE_LINKS}
+    />
   );
 }

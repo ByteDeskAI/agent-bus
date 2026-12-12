@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import siteConfig from '../plugin.site.json';
 import { App } from './App';
+import type { GuideExtension } from './templates/GuideSite';
 import { resolveVersionMeta } from '../scripts/resolve-version.mjs';
 
 const TEST_META = {
@@ -27,20 +29,56 @@ describe('Plugin site template', () => {
 
   it('exposes the Documentation link in the header and renders the OKF /docs browser', () => {
     render(<App meta={TEST_META} />);
-    const docsLinks = screen.getAllByRole('link', { name: 'Documentation' });
-    expect(docsLinks.length).toBeGreaterThanOrEqual(1);
-    fireEvent.click(docsLinks[0]!);
+    const nav = within(screen.getByRole('navigation', { name: 'Primary' }));
+    fireEvent.click(nav.getByRole('link', { name: 'Documentation' }));
     expect(window.location.pathname).toBe('/docs');
     expect(screen.getByRole('heading', { level: 1, name: /documentation/i })).toBeInTheDocument();
+    expect(nav.getByRole('link', { name: 'Marketplace' })).toHaveAttribute('href', '/marketplace');
   });
 
-  it('links to the Agent Bus Extension Marketplace from the header, hero, and footer', () => {
-    render(<App meta={TEST_META} />);
-    const headerLink = screen.getByRole('link', { name: 'Marketplace' });
-    expect(headerLink).toHaveAttribute('href', '/marketplace');
-    const heroAndFooterLinks = screen.getAllByRole('link', { name: 'Extension Marketplace' });
-    expect(heroAndFooterLinks.length).toBeGreaterThanOrEqual(2);
-    expect(heroAndFooterLinks[0]).toHaveAttribute('href', '/marketplace');
+  it('keeps the default hero and lets the browser handle all marketplace links', () => {
+    render(<App />);
+    const nav = within(screen.getByRole('navigation', { name: 'Primary' }));
+    const hero = within(screen.getByRole('region', { name: siteConfig.headline }));
+    const footer = within(screen.getByRole('contentinfo'));
+    const links = [
+      nav.getByRole('link', { name: 'Marketplace' }),
+      hero.getByRole('link', { name: 'Extension Marketplace' }),
+      footer.getByRole('link', { name: 'Extension Marketplace' }),
+    ];
+    const index = footer.getByRole('link', { name: 'Signed Extension Index' });
+    expect(index).toHaveAttribute('href', '/marketplace/index.json');
+    for (const link of links) expect(link).toHaveAttribute('href', '/marketplace');
+    for (const link of [...links, index]) {
+      expect(link).not.toHaveAttribute('target');
+      // Cancel native navigation after React has had the chance to route the click.
+      document.addEventListener('click', (event) => event.preventDefault(), { once: true });
+      fireEvent.click(link);
+      expect(window.location.pathname).toBe('/');
+    }
+  });
+
+  it('routes an opt-in local guide alongside documentation and marketplace links', () => {
+    const extension: GuideExtension = {
+      navigation: [{ label: 'Room guide', href: '/rooms' }],
+      footerLinks: [{ label: 'Room setup', href: '/rooms/setup' }],
+      entries: [],
+      renderPage: (path) => <h1>Guide at {path}</h1>,
+    };
+    render(<App extension={extension} />);
+    const nav = within(screen.getByRole('navigation', { name: 'Primary' }));
+    const footer = within(screen.getByRole('contentinfo'));
+    fireEvent.click(footer.getByRole('link', { name: 'Room setup' }));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Guide at /rooms/setup');
+    expect(nav.getByRole('link', { name: 'Room guide' })).toHaveAttribute('aria-current', 'page');
+    expect(nav.getByRole('link', { name: 'Marketplace' })).toHaveAttribute('href', '/marketplace');
+    expect(footer.getByRole('link', { name: 'Signed Extension Index' })).toHaveAttribute(
+      'href', '/marketplace/index.json',
+    );
+    fireEvent.click(nav.getByRole('link', { name: 'Documentation' }));
+    expect(screen.getByRole('heading', { level: 1, name: /documentation/i })).toBeInTheDocument();
+    fireEvent.click(nav.getByRole('link', { name: 'Room guide' }));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Guide at /rooms');
   });
 
   it('switches harness install commands when selecting another tab', () => {
