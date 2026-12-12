@@ -2,6 +2,8 @@
 
 ## 2026-12-12
 
+- Updated the [runtime and plugin](architecture/go-runtime-rfc.md) to 2.10.1 for the first Helms AI release. The legacy plugin is 1.6.1. The launcher requires the signed 2.10.1 binary with the new update source. The wire protocol remains unchanged.
+
 - Moved the [release and website settings](architecture/go-runtime-rfc.md) to `Helms-AI/agent-bus`. New [container images](architecture/web-ui.md) use the lowercase `ghcr.io/helms-ai` namespace.
 - Preserved [personal notification retries](architecture/session-messaging.md#receive-notifications-and-resume) when the listener loses its connection while recording delivery.
 
