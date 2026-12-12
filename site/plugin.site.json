@@ -98,12 +98,36 @@
     {
       "title": "Configure operator attribution and inspect live status",
       "harnessPrompt": "Set up my Agent Bus operator identity from my Git profile.\nShow the bus status in JSON.\nShow the local service status in JSON.",
-      "command": "agent-bus identity set-operator --from-git && agent-bus status --json && agent-bus service status --json"
+      "command": "agent-bus identity set-operator --from-git && agent-bus status --json && agent-bus service status --json",
+      "steps": [
+        {
+          "harnessPrompt": "Set up my Agent Bus operator identity from my Git profile.",
+          "command": "agent-bus identity set-operator --from-git"
+        },
+        {
+          "harnessPrompt": "Show the bus status in JSON.",
+          "command": "agent-bus status --json"
+        },
+        {
+          "harnessPrompt": "Show the local service status in JSON.",
+          "command": "agent-bus service status --json"
+        }
+      ]
     },
     {
       "title": "Run diagnostics and verify signed updates",
       "harnessPrompt": "Check the health of Agent Bus.\nCheck for updates without installing them.",
-      "command": "agent-bus doctor && agent-bus update check"
+      "command": "agent-bus doctor && agent-bus update check",
+      "steps": [
+        {
+          "harnessPrompt": "Check the health of Agent Bus.",
+          "command": "agent-bus doctor"
+        },
+        {
+          "harnessPrompt": "Check for updates without installing them.",
+          "command": "agent-bus update check"
+        }
+      ]
     }
   ],
   "releases": [

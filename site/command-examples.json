@@ -1,55 +1,743 @@
 {
   "claude plugin marketplace add ryanhelms/marketplace\nclaude plugin install agent-bus@ryanhelms": "Add ryanhelms/marketplace to Claude Code.\nInstall Agent Bus from that marketplace.",
-  "agent-bus extension list --json\nagent-bus extension status [name] --json\nagent-bus extension health [name] --json\nagent-bus extension run [name] --once\nagent-bus extension pause <name|ALL>\nagent-bus extension resume <name|ALL>\nagent-bus extension dlq list [name] --json\nagent-bus extension dlq replay <name> [id]\nagent-bus extension dlq purge <name>": "List my extensions as JSON.\nShow the selected extension's status as JSON.\nCheck its health as JSON.\nRun it once.\nPause delivery for it.\nResume delivery.\nList its failed deliveries as JSON.\nReplay the item I select.\nAsk me before purging the remaining failed deliveries.",
-  "agent-bus extension list --json\nagent-bus extension status [name] --json\nagent-bus extension health [name] --json\nagent-bus extension run [name] [--once]\nagent-bus extension pause <name|ALL>\nagent-bus extension resume <name|ALL>\nagent-bus extension dlq list [name] --json\nagent-bus extension dlq replay <name> [id]\nagent-bus extension dlq purge <name>": "List my extensions as JSON.\nShow the selected extension's status as JSON.\nCheck its health as JSON.\nRun it once.\nPause delivery for it.\nResume delivery.\nList its failed deliveries as JSON.\nReplay the item I select.\nAsk me before purging the remaining failed deliveries.",
-  "agent-bus extension pack --source . --out dist --json\ntar -tzf dist/counts-0.1.0.tar.gz\n(cd dist && shasum -a 256 -c checksums.txt)": "Package the extension in this directory into dist and show its metadata as JSON.\nList the contents of the counts 0.1.0 archive.\nVerify the SHA-256 checksums inside dist.",
+  "agent-bus extension list --json\nagent-bus extension status [name] --json\nagent-bus extension health [name] --json\nagent-bus extension run [name] --once\nagent-bus extension pause <name|ALL>\nagent-bus extension resume <name|ALL>\nagent-bus extension dlq list [name] --json\nagent-bus extension dlq replay <name> [id]\nagent-bus extension dlq purge <name>": {
+    "harnessPrompt": "List my extensions as JSON.\nShow the selected extension's status as JSON.\nCheck its health as JSON.\nRun it once.\nPause delivery for it.\nResume delivery.\nList its failed deliveries as JSON.\nReplay the item I select.\nAsk me before purging the remaining failed deliveries.",
+    "steps": [
+      {
+        "command": "agent-bus extension list --json",
+        "harnessPrompt": "List my Agent Bus extensions as JSON."
+      },
+      {
+        "command": "agent-bus extension status [name] --json",
+        "harnessPrompt": "Show the selected Agent Bus extension’s status as JSON."
+      },
+      {
+        "command": "agent-bus extension health [name] --json",
+        "harnessPrompt": "Check the selected Agent Bus extension’s health and show the result as JSON."
+      },
+      {
+        "command": "agent-bus extension run [name] --once",
+        "harnessPrompt": "Run the selected Agent Bus extension once."
+      },
+      {
+        "command": "agent-bus extension pause <name|ALL>",
+        "harnessPrompt": "Pause delivery for the Agent Bus extension I choose."
+      },
+      {
+        "command": "agent-bus extension resume <name|ALL>",
+        "harnessPrompt": "Resume delivery for the Agent Bus extension I choose."
+      },
+      {
+        "command": "agent-bus extension dlq list [name] --json",
+        "harnessPrompt": "List failed deliveries for the selected Agent Bus extension as JSON."
+      },
+      {
+        "command": "agent-bus extension dlq replay <name> [id]",
+        "harnessPrompt": "Replay the failed delivery I identify for the selected Agent Bus extension."
+      },
+      {
+        "command": "agent-bus extension dlq purge <name>",
+        "harnessPrompt": "After I confirm the extension name, purge its failed deliveries."
+      }
+    ]
+  },
+  "agent-bus extension list --json\nagent-bus extension status [name] --json\nagent-bus extension health [name] --json\nagent-bus extension run [name] [--once]\nagent-bus extension pause <name|ALL>\nagent-bus extension resume <name|ALL>\nagent-bus extension dlq list [name] --json\nagent-bus extension dlq replay <name> [id]\nagent-bus extension dlq purge <name>": {
+    "harnessPrompt": "List my extensions as JSON.\nShow the selected extension's status as JSON.\nCheck its health as JSON.\nRun it once.\nPause delivery for it.\nResume delivery.\nList its failed deliveries as JSON.\nReplay the item I select.\nAsk me before purging the remaining failed deliveries.",
+    "steps": [
+      {
+        "command": "agent-bus extension list --json",
+        "harnessPrompt": "List my Agent Bus extensions as JSON."
+      },
+      {
+        "command": "agent-bus extension status [name] --json",
+        "harnessPrompt": "Show the selected Agent Bus extension’s status as JSON."
+      },
+      {
+        "command": "agent-bus extension health [name] --json",
+        "harnessPrompt": "Check the selected Agent Bus extension’s health and show the result as JSON."
+      },
+      {
+        "command": "agent-bus extension run [name] [--once]",
+        "harnessPrompt": "Run the selected Agent Bus extension once."
+      },
+      {
+        "command": "agent-bus extension pause <name|ALL>",
+        "harnessPrompt": "Pause delivery for the Agent Bus extension I choose."
+      },
+      {
+        "command": "agent-bus extension resume <name|ALL>",
+        "harnessPrompt": "Resume delivery for the Agent Bus extension I choose."
+      },
+      {
+        "command": "agent-bus extension dlq list [name] --json",
+        "harnessPrompt": "List failed deliveries for the selected Agent Bus extension as JSON."
+      },
+      {
+        "command": "agent-bus extension dlq replay <name> [id]",
+        "harnessPrompt": "Replay the failed delivery I identify for the selected Agent Bus extension."
+      },
+      {
+        "command": "agent-bus extension dlq purge <name>",
+        "harnessPrompt": "After I confirm the extension name, purge its failed deliveries."
+      }
+    ]
+  },
+  "agent-bus extension pack --source . --out dist --json\ntar -tzf dist/counts-0.1.0.tar.gz\n(cd dist && shasum -a 256 -c checksums.txt)": {
+    "harnessPrompt": "Package the extension in this directory into dist and show its metadata as JSON.\nList the contents of the counts 0.1.0 archive.\nVerify the SHA-256 checksums inside dist.",
+    "steps": [
+      {
+        "command": "agent-bus extension pack --source . --out dist --json",
+        "harnessPrompt": "Package the extension in this directory into dist and show its metadata as JSON."
+      },
+      {
+        "command": "tar -tzf dist/counts-0.1.0.tar.gz",
+        "harnessPrompt": "List the contents of the counts 0.1.0 archive in dist."
+      },
+      {
+        "command": "(cd dist && shasum -a 256 -c checksums.txt)",
+        "harnessPrompt": "Verify the SHA-256 checksums in dist against checksums.txt."
+      }
+    ]
+  },
   "dir=$(mktemp -d)\ngh api repos/Helms-AI/agent-bus/releases/latest > \"$dir/release.json\"\ntag=$(jq -er .tag_name \"$dir/release.json\")\ngh release download \"$tag\" --repo Helms-AI/agent-bus --dir \"$dir\" \\\n  --pattern release-manifest.json --pattern checksums.txt --pattern checksums.txt.sig\nnode scripts/check-marketplace-release.mjs \"$dir\" &&\n  bash scripts/smoke-marketplace-install.sh \"$tag\"": "Create a temporary directory.\nSave the latest Agent Bus GitHub release metadata there.\nExtract the release tag.\nDownload its manifest, checksums and signature.\nValidate the marketplace release in the temporary directory.\nIf validation passes, smoke-test installing that tag.",
   "cd site\nnpm run sync:deps -- --dry-run": "Work in the site directory.\nPreview dependency updates without changing files.",
   "agent-bus send --to messaging --marker QUESTION --subject 'Verify checkpoints' \\\n  --body '@protocol-cli verify the checkpoints and reply here. @ryan FYI.' \\\n  --responder protocol-cli --submission-id checkpoints": "Send a question titled “Verify checkpoints” to messaging with submission ID checkpoints. Ask @protocol-cli to verify the checkpoints and reply in the thread. Mention @ryan for information only.",
-  "go test -race -tags messagingbench -count=1 -v ./scripts/bench-messaging -args -samples=100\ngo test -race -tags messagingbench -count=1 -v ./scripts/bench-messaging -args -samples=100 -wiretap": "Run the messaging benchmark once with race detection, verbose output and 100 samples.\nRepeat with the wiretap enabled.",
+  "go test -race -tags messagingbench -count=1 -v ./scripts/bench-messaging -args -samples=100\ngo test -race -tags messagingbench -count=1 -v ./scripts/bench-messaging -args -samples=100 -wiretap": {
+    "harnessPrompt": "Run the messaging benchmark once with race detection, verbose output and 100 samples.\nRepeat with the wiretap enabled.",
+    "steps": [
+      {
+        "command": "go test -race -tags messagingbench -count=1 -v ./scripts/bench-messaging -args -samples=100",
+        "harnessPrompt": "Run the messaging benchmark once with race detection, verbose output and 100 samples."
+      },
+      {
+        "command": "go test -race -tags messagingbench -count=1 -v ./scripts/bench-messaging -args -samples=100 -wiretap",
+        "harnessPrompt": "Run the messaging benchmark once with the wiretap enabled, race detection, verbose output and 100 samples."
+      }
+    ]
+  },
   "AGENT_BUS_NATS_SERVER=\"$(command -v nats-server)\" go test -run '^$' -bench '^BenchmarkJetStreamWiretapBurst$' -benchtime=1x -count=3 ./internal/extensions": "Use the installed NATS server to benchmark one JetStream wiretap burst in the extensions package three times, skipping ordinary tests.",
   "AGENT_BUS_UI_MODE=operator AGENT_BUS_OPERATOR_HANDLE=alex \\\nAGENT_BUS_UI_PROFILES=east,west AGENT_BUS_PROFILE=east npm start": "Start the Agent Bus UI as operator alex with east and west profiles available and east selected.",
   "cd ui\nnpm ci\nnpm run typecheck\nnpm test\nnpm run build\n\n# Run read-only against the active local or shared agent-bus config\nPORT=4173 HOST=127.0.0.1 node dist/server/index.js": "Work in the UI directory.\nInstall the locked dependencies.\nCheck the TypeScript types.\nRun the tests.\nBuild the UI.\nStart the read-only UI with the active configuration on 127.0.0.1 port 4173.",
-  "agent-bus setup --mode service --non-interactive\nagent-bus service status --json": "Configure Agent Bus in service mode without interactive prompts.\nShow me the service status as JSON.",
+  "agent-bus setup --mode service --non-interactive\nagent-bus service status --json": {
+    "harnessPrompt": "Configure Agent Bus in service mode without interactive prompts.\nShow me the service status as JSON.",
+    "steps": [
+      {
+        "command": "agent-bus setup --mode service --non-interactive",
+        "harnessPrompt": "Configure Agent Bus as a service without interactive prompts."
+      },
+      {
+        "command": "agent-bus service status --json",
+        "harnessPrompt": "Show the local Agent Bus service status as JSON."
+      }
+    ]
+  },
   "nats-server -js -a 127.0.0.1 -sd ./bus-jetstream-data": "Start NATS with JetStream on 127.0.0.1 and store its data under ./bus-jetstream-data.",
   "agent-bus nats serve nats": "Start the Agent Bus NATS adapter server using the nats configuration.",
-  "agent-bus room create review --private\nagent-bus room invite review bob\nAGENT_BUS_AGENT=bob agent-bus room join review\nagent-bus room members review\nagent-bus room viewers review\nAGENT_BUS_AGENT=bob agent-bus room leave review\nagent-bus room archive review\nagent-bus room list": "Create a private room named review.\nInvite Bob.\nIn Bob's test session, join review.\nList the members.\nShow current viewers.\nHave Bob leave the test room.\nArchive review.\nList the remaining rooms.",
-  "agent-bus nats provision --json\nagent-bus nats provision-mailbox --agent alice --json": "Provision the Agent Bus resources in NATS and report the result as JSON.\nProvision Alice's mailbox and show its JSON result.",
-  "agent-bus service install [--profile NAME] [--port 4222] [--write-profile]\nagent-bus service start\nagent-bus service stop\nagent-bus service restart\nagent-bus service status --json\nagent-bus service logs [--lines 100] [--follow]\nagent-bus service uninstall\nagent-bus service run --foreground": "Install the Agent Bus service for my selected profile and port.\nStart it.\nStop it.\nRestart it.\nShow the status as JSON.\nFollow the logs starting with the last 100 lines.\nWhen I confirm, uninstall the service.\nRun it in the foreground instead.",
-  "agent-bus doctor                  # Full health check (config, service, broker, adapters, stale processes)\nagent-bus doctor --offline        # Zero-network offline check (stays strictly offline, v2.2.4+)\nagent-bus doctor --read           # Also performs a read-only inbox check and floor validation\nagent-bus config explain --json   # Shows sources, per-key provenance, and project_ignored keys\nagent-bus enroll exec -- agent-bus doctor  # Injects OS Keychain-enrolled credentials safely": "Check Agent Bus configuration, service, broker, adapters and stale processes.\nRepeat the health check entirely offline.\nInclude a read-only inbox and floor check.\nShow configuration sources and ignored project settings as JSON.\nRepeat diagnostics using my enrolled Keychain credentials without exposing them.",
-  "agent-bus update status --json\nagent-bus update check --json\nagent-bus update apply [--stage-only] [--force] [--json]": "Show the installed update state in JSON.\nCheck available releases in JSON.\nStage the update without activating it and show the JSON result.",
-  "agent-bus host --config host.json\nagent-bus host --config host.json --apply\nagent-bus host --config host.json --serve": "Preview the Agent Bus host settings in host.json.\nApply the configuration once I approve it.\nStart serving that host.",
-  "agent-bus host --config host.json --status\nagent-bus host --config host.json --login guest --agents guest-dev\nagent-bus host --config host.json --login guest --agents guest-dev --apply\nagent-bus host --config host.json --as maintainer -- invite status --room development --ids guest,guest-dev": "Inspect the host configured in host.json.\nPreview adding guest-dev to the guest login.\nApply that addition after I approve.\nUsing the maintainer profile, check development room invitations for guest and guest-dev.",
-  "agent-bus host pair --config host.json --login guest --account \"$ACCOUNT\" --device \"$DEVICE\" --address \"$ADDRESS\"\nagent-bus host pair --config host.json --login guest --account \"$ACCOUNT\" --device \"$DEVICE\" --address \"$ADDRESS\" --apply\nagent-bus host gateway --config host.json": "Preview pairing the guest login in host.json with the account, device and address from my environment.\nApply that pairing after I verify the details.\nStart the host gateway.",
+  "agent-bus room create review --private\nagent-bus room invite review bob\nAGENT_BUS_AGENT=bob agent-bus room join review\nagent-bus room members review\nagent-bus room viewers review\nAGENT_BUS_AGENT=bob agent-bus room leave review\nagent-bus room archive review\nagent-bus room list": {
+    "harnessPrompt": "Create a private room named review.\nInvite Bob.\nIn Bob's test session, join review.\nList the members.\nShow current viewers.\nHave Bob leave the test room.\nArchive review.\nList the remaining rooms.",
+    "steps": [
+      {
+        "command": "agent-bus room create review --private",
+        "harnessPrompt": "Create a private Agent Bus room named review."
+      },
+      {
+        "command": "agent-bus room invite review bob",
+        "harnessPrompt": "Invite Bob’s agent to the review room."
+      },
+      {
+        "command": "AGENT_BUS_AGENT=bob agent-bus room join review",
+        "harnessPrompt": "Join the review room as Bob’s test agent."
+      },
+      {
+        "command": "agent-bus room members review",
+        "harnessPrompt": "List the members of the review room."
+      },
+      {
+        "command": "agent-bus room viewers review",
+        "harnessPrompt": "Show who is currently viewing the review room."
+      },
+      {
+        "command": "AGENT_BUS_AGENT=bob agent-bus room leave review",
+        "harnessPrompt": "Leave the review room as Bob’s test agent."
+      },
+      {
+        "command": "agent-bus room archive review",
+        "harnessPrompt": "Archive the review room once I confirm it is no longer needed."
+      },
+      {
+        "command": "agent-bus room list",
+        "harnessPrompt": "List the available Agent Bus rooms."
+      }
+    ]
+  },
+  "agent-bus nats provision --json\nagent-bus nats provision-mailbox --agent alice --json": {
+    "harnessPrompt": "Provision the Agent Bus resources in NATS and report the result as JSON.\nProvision Alice's mailbox and show its JSON result.",
+    "steps": [
+      {
+        "command": "agent-bus nats provision --json",
+        "harnessPrompt": "Provision the Agent Bus resources in NATS and report the result as JSON."
+      },
+      {
+        "command": "agent-bus nats provision-mailbox --agent alice --json",
+        "harnessPrompt": "Provision Alice’s NATS mailbox and show its details as JSON."
+      }
+    ]
+  },
+  "agent-bus service install [--profile NAME] [--port 4222] [--write-profile]\nagent-bus service start\nagent-bus service stop\nagent-bus service restart\nagent-bus service status --json\nagent-bus service logs [--lines 100] [--follow]\nagent-bus service uninstall\nagent-bus service run --foreground": {
+    "harnessPrompt": "Install the Agent Bus service for my selected profile and port.\nStart it.\nStop it.\nRestart it.\nShow the status as JSON.\nFollow the logs starting with the last 100 lines.\nWhen I confirm, uninstall the service.\nRun it in the foreground instead.",
+    "steps": [
+      {
+        "command": "agent-bus service install [--profile NAME] [--port 4222] [--write-profile]",
+        "harnessPrompt": "Install the Agent Bus service for my selected profile and port."
+      },
+      {
+        "command": "agent-bus service start",
+        "harnessPrompt": "Start the Agent Bus service."
+      },
+      {
+        "command": "agent-bus service stop",
+        "harnessPrompt": "Stop the Agent Bus service."
+      },
+      {
+        "command": "agent-bus service restart",
+        "harnessPrompt": "Restart the Agent Bus service."
+      },
+      {
+        "command": "agent-bus service status --json",
+        "harnessPrompt": "Show the local Agent Bus service status as JSON."
+      },
+      {
+        "command": "agent-bus service logs [--lines 100] [--follow]",
+        "harnessPrompt": "Follow the Agent Bus service logs, starting with the last 100 lines."
+      },
+      {
+        "command": "agent-bus service uninstall",
+        "harnessPrompt": "After I confirm, uninstall the Agent Bus service."
+      },
+      {
+        "command": "agent-bus service run --foreground",
+        "harnessPrompt": "Run the Agent Bus service in the foreground."
+      }
+    ]
+  },
+  "agent-bus doctor                  # Full health check (config, service, broker, adapters, stale processes)\nagent-bus doctor --offline        # Zero-network offline check (stays strictly offline, v2.2.4+)\nagent-bus doctor --read           # Also performs a read-only inbox check and floor validation\nagent-bus config explain --json   # Shows sources, per-key provenance, and project_ignored keys\nagent-bus enroll exec -- agent-bus doctor  # Injects OS Keychain-enrolled credentials safely": {
+    "harnessPrompt": "Check Agent Bus configuration, service, broker, adapters and stale processes.\nRepeat the health check entirely offline.\nInclude a read-only inbox and floor check.\nShow configuration sources and ignored project settings as JSON.\nRepeat diagnostics using my enrolled Keychain credentials without exposing them.",
+    "steps": [
+      {
+        "command": "agent-bus doctor                  # Full health check (config, service, broker, adapters, stale processes)",
+        "harnessPrompt": "Check Agent Bus configuration, service, broker, adapters and stale processes."
+      },
+      {
+        "command": "agent-bus doctor --offline        # Zero-network offline check (stays strictly offline, v2.2.4+)",
+        "harnessPrompt": "Run the Agent Bus health checks entirely offline."
+      },
+      {
+        "command": "agent-bus doctor --read           # Also performs a read-only inbox check and floor validation",
+        "harnessPrompt": "Check Agent Bus health, including a read-only inbox check and floor validation."
+      },
+      {
+        "command": "agent-bus config explain --json   # Shows sources, per-key provenance, and project_ignored keys",
+        "harnessPrompt": "Show configuration sources and ignored project settings as JSON."
+      },
+      {
+        "command": "agent-bus enroll exec -- agent-bus doctor  # Injects OS Keychain-enrolled credentials safely",
+        "harnessPrompt": "Show me how to run Agent Bus diagnostics in a trusted terminal with my enrolled Keychain credentials kept private."
+      }
+    ]
+  },
+  "agent-bus update status --json\nagent-bus update check --json\nagent-bus update apply [--stage-only] [--force] [--json]": {
+    "harnessPrompt": "Show the installed update state in JSON.\nCheck available releases in JSON.\nStage the update without activating it and show the JSON result.",
+    "steps": [
+      {
+        "command": "agent-bus update status --json",
+        "harnessPrompt": "Show the Agent Bus update status as JSON."
+      },
+      {
+        "command": "agent-bus update check --json",
+        "harnessPrompt": "Check for available Agent Bus releases and show the result as JSON."
+      },
+      {
+        "command": "agent-bus update apply [--stage-only] [--force] [--json]",
+        "harnessPrompt": "Stage the Agent Bus update without activating it and show the JSON result."
+      }
+    ]
+  },
+  "agent-bus host --config host.json\nagent-bus host --config host.json --apply\nagent-bus host --config host.json --serve": {
+    "harnessPrompt": "Preview the Agent Bus host settings in host.json.\nApply the configuration once I approve it.\nStart serving that host.",
+    "steps": [
+      {
+        "command": "agent-bus host --config host.json",
+        "harnessPrompt": "Preview the Agent Bus host settings in host.json."
+      },
+      {
+        "command": "agent-bus host --config host.json --apply",
+        "harnessPrompt": "Apply the Agent Bus host settings in host.json after I approve them."
+      },
+      {
+        "command": "agent-bus host --config host.json --serve",
+        "harnessPrompt": "Start the Agent Bus host configured in host.json."
+      }
+    ]
+  },
+  "agent-bus host --config host.json --status\nagent-bus host --config host.json --login guest --agents guest-dev\nagent-bus host --config host.json --login guest --agents guest-dev --apply\nagent-bus host --config host.json --as maintainer -- invite status --room development --ids guest,guest-dev": {
+    "harnessPrompt": "Inspect the host configured in host.json.\nPreview adding guest-dev to the guest login.\nApply that addition after I approve.\nUsing the maintainer profile, check development room invitations for guest and guest-dev.",
+    "steps": [
+      {
+        "command": "agent-bus host --config host.json --status",
+        "harnessPrompt": "Inspect the Agent Bus host configured in host.json."
+      },
+      {
+        "command": "agent-bus host --config host.json --login guest --agents guest-dev",
+        "harnessPrompt": "Using host.json, preview adding the guest-dev agent to the guest login."
+      },
+      {
+        "command": "agent-bus host --config host.json --login guest --agents guest-dev --apply",
+        "harnessPrompt": "After I approve, apply the addition of guest-dev to the guest login in host.json."
+      },
+      {
+        "command": "agent-bus host --config host.json --as maintainer -- invite status --room development --ids guest,guest-dev",
+        "harnessPrompt": "Using host.json as maintainer, check registration and development room membership for guest and guest-dev."
+      }
+    ]
+  },
+  "agent-bus host pair --config host.json --login guest --account \"$ACCOUNT\" --device \"$DEVICE\" --address \"$ADDRESS\"\nagent-bus host pair --config host.json --login guest --account \"$ACCOUNT\" --device \"$DEVICE\" --address \"$ADDRESS\" --apply\nagent-bus host gateway --config host.json": {
+    "harnessPrompt": "Preview pairing the guest login in host.json with the account, device and address from my environment.\nApply that pairing after I verify the details.\nStart the host gateway.",
+    "steps": [
+      {
+        "command": "agent-bus host pair --config host.json --login guest --account \"$ACCOUNT\" --device \"$DEVICE\" --address \"$ADDRESS\"",
+        "harnessPrompt": "Preview pairing the guest login in host.json with the account, device and address from my environment."
+      },
+      {
+        "command": "agent-bus host pair --config host.json --login guest --account \"$ACCOUNT\" --device \"$DEVICE\" --address \"$ADDRESS\" --apply",
+        "harnessPrompt": "After I verify the device, pair the guest login in host.json with the account, device and address from my environment."
+      },
+      {
+        "command": "agent-bus host gateway --config host.json",
+        "harnessPrompt": "Start the Agent Bus host gateway using host.json."
+      }
+    ]
+  },
   "export AGENT_BUS_INVITE_SERVER=tls://collaboration.example.org:4422\nprepare_guest() {\n  agent-bus invite accept --in project.json --trust-server \"$AGENT_BUS_INVITE_SERVER\" \\\n    --namespace example-project --room development --login guest --agent guest-dev \\\n    --name \"Guest Developer\" --peers maintainer,build-agent \\\n    --ca-file \"$HOME/.config/agent-bus/example-ca.pem\" \"$@\"\n}\nprepare_guest\nagent-bus invite pickup --profile guest --trust-server \"$AGENT_BUS_INVITE_SERVER\" \\\n  --password-env AGENT_BUS_INVITE_PASSWORD\nprepare_guest --connect": "Use tls://collaboration.example.org:4422 as the invitation server.\nPrepare a reusable invitation step using project.json for Guest Developer as guest-dev in example-project's development room, trusting my example CA and the maintainer and build-agent peers.\nPrepare the guest profile.\nPick up its credentials using AGENT_BUS_INVITE_PASSWORD privately.\nRepeat the invitation step to connect.",
   "cd deploy/nats\n./make-certs.sh certs broker.example.test 100.64.0.10": "Work in deploy/nats.\nGenerate test certificates in certs for broker.example.test at 100.64.0.10.",
-  "node render.mjs spec.json > nats-server.conf\nnode render.mjs spec.json --env": "Render spec.json into nats-server.conf.\nPrepare the corresponding environment settings without displaying secrets.",
+  "node render.mjs spec.json > nats-server.conf\nnode render.mjs spec.json --env": {
+    "harnessPrompt": "Render spec.json into nats-server.conf.\nPrepare the corresponding environment settings without displaying secrets.",
+    "steps": [
+      {
+        "command": "node render.mjs spec.json > nats-server.conf",
+        "harnessPrompt": "Render the NATS server configuration in spec.json into nats-server.conf."
+      },
+      {
+        "command": "node render.mjs spec.json --env",
+        "harnessPrompt": "Render the NATS environment settings from spec.json without exposing secret values."
+      }
+    ]
+  },
   "NATS_BIND=100.64.0.10 docker compose up -d broker": "Start the Docker Compose broker in the background, binding NATS to 100.64.0.10.",
-  "agent-bus nats provision --json\nagent-bus nats provision-mailbox --agent alice --json\nagent-bus nats provision-mailbox --agent bob --json": "Provision Agent Bus resources in NATS and report the result as JSON.\nProvision Alice's mailbox and show its JSON result.\nDo the same for Bob.",
+  "agent-bus nats provision --json\nagent-bus nats provision-mailbox --agent alice --json\nagent-bus nats provision-mailbox --agent bob --json": {
+    "harnessPrompt": "Provision Agent Bus resources in NATS and report the result as JSON.\nProvision Alice's mailbox and show its JSON result.\nDo the same for Bob.",
+    "steps": [
+      {
+        "command": "agent-bus nats provision --json",
+        "harnessPrompt": "Provision the Agent Bus resources in NATS and report the result as JSON."
+      },
+      {
+        "command": "agent-bus nats provision-mailbox --agent alice --json",
+        "harnessPrompt": "Provision Alice’s NATS mailbox and show its details as JSON."
+      },
+      {
+        "command": "agent-bus nats provision-mailbox --agent bob --json",
+        "harnessPrompt": "Provision Bob’s NATS mailbox and show its details as JSON."
+      }
+    ]
+  },
   "docker compose up -d authority": "Start the Docker Compose authority service in the background.",
   "agent-bus invite create --server tls://broker.example.test:4222 \\\n  --namespace bus --room team --out project.json": "Create an invitation for the team room in the bus namespace at tls://broker.example.test:4222 and save it to project.json.",
-  "agent-bus invite join --in project.json --profile team \\\n  --trust-server tls://broker.example.test:4222 --ca-file ca.pem \\\n  --login alice --password-env TEAM_PASSWORD --peers bob,reviewer\nagent-bus invite join --in project.json --profile team-reviewer \\\n  --trust-server tls://broker.example.test:4222 --ca-file ca.pem \\\n  --login alice --password-env TEAM_PASSWORD --agent reviewer --peers alice,bob\nagent-bus --profile team identity set-operator --handle alice --name Alice --non-interactive\nagent-bus --profile team identity ensure --as-operator --json\nagent-bus --profile team-reviewer identity ensure --json": "Join project.json as Alice with the team profile, trusting tls://broker.example.test:4222 and ca.pem. Use TEAM_PASSWORD privately and add Bob and reviewer as peers.\nJoin again as the reviewer agent under team-reviewer with the same credentials and Alice and Bob as peers.\nSet Alice as operator of team without prompting.\nConfirm the operator identity as JSON.\nConfirm the reviewer identity as JSON.",
-  "agent-bus --profile team --as-operator room join team\nagent-bus --profile team-reviewer room join team\nagent-bus --profile team --as-operator send --room team --to team \\\n  --marker QUESTION --subject \"Review\" --body \"Can you check the latest change?\" --needs answer\nagent-bus --profile team-reviewer inbox --room team --peek --json": "Join the team room as the team profile's operator.\nJoin it with team-reviewer too.\nAs the operator, send “Can you check the latest change?” to team with the subject “Review” and request an answer.\nPreview the reviewer inbox for that room as JSON without marking messages read.",
+  "agent-bus invite join --in project.json --profile team \\\n  --trust-server tls://broker.example.test:4222 --ca-file ca.pem \\\n  --login alice --password-env TEAM_PASSWORD --peers bob,reviewer\nagent-bus invite join --in project.json --profile team-reviewer \\\n  --trust-server tls://broker.example.test:4222 --ca-file ca.pem \\\n  --login alice --password-env TEAM_PASSWORD --agent reviewer --peers alice,bob\nagent-bus --profile team identity set-operator --handle alice --name Alice --non-interactive\nagent-bus --profile team identity ensure --as-operator --json\nagent-bus --profile team-reviewer identity ensure --json": {
+    "harnessPrompt": "Join project.json as Alice with the team profile, trusting tls://broker.example.test:4222 and ca.pem. Use TEAM_PASSWORD privately and add Bob and reviewer as peers.\nJoin again as the reviewer agent under team-reviewer with the same credentials and Alice and Bob as peers.\nSet Alice as operator of team without prompting.\nConfirm the operator identity as JSON.\nConfirm the reviewer identity as JSON.",
+    "steps": [
+      {
+        "command": "agent-bus invite join --in project.json --profile team \\\n  --trust-server tls://broker.example.test:4222 --ca-file ca.pem \\\n  --login alice --password-env TEAM_PASSWORD --peers bob,reviewer",
+        "harnessPrompt": "Join project.json as Alice with the team profile, trusting tls://broker.example.test:4222 and ca.pem. Use TEAM_PASSWORD privately and add Bob and reviewer as peers."
+      },
+      {
+        "command": "agent-bus invite join --in project.json --profile team-reviewer \\\n  --trust-server tls://broker.example.test:4222 --ca-file ca.pem \\\n  --login alice --password-env TEAM_PASSWORD --agent reviewer --peers alice,bob",
+        "harnessPrompt": "Join project.json as Alice’s reviewer agent under team-reviewer, trusting tls://broker.example.test:4222 and ca.pem. Use TEAM_PASSWORD privately and add Alice and Bob as peers."
+      },
+      {
+        "command": "agent-bus --profile team identity set-operator --handle alice --name Alice --non-interactive",
+        "harnessPrompt": "Set the team profile’s operator name to Alice and handle to alice without prompting."
+      },
+      {
+        "command": "agent-bus --profile team identity ensure --as-operator --json",
+        "harnessPrompt": "Ensure the team profile has an operator identity and show it as JSON."
+      },
+      {
+        "command": "agent-bus --profile team-reviewer identity ensure --json",
+        "harnessPrompt": "Ensure the team-reviewer profile has an agent identity and show it as JSON."
+      }
+    ]
+  },
+  "agent-bus --profile team --as-operator room join team\nagent-bus --profile team-reviewer room join team\nagent-bus --profile team --as-operator send --room team --to team \\\n  --marker QUESTION --subject \"Review\" --body \"Can you check the latest change?\" --needs answer\nagent-bus --profile team-reviewer inbox --room team --peek --json": {
+    "harnessPrompt": "Join the team room as the team profile's operator.\nJoin it with team-reviewer too.\nAs the operator, send “Can you check the latest change?” to team with the subject “Review” and request an answer.\nPreview the reviewer inbox for that room as JSON without marking messages read.",
+    "steps": [
+      {
+        "command": "agent-bus --profile team --as-operator room join team",
+        "harnessPrompt": "Join the team room as the team profile’s operator."
+      },
+      {
+        "command": "agent-bus --profile team-reviewer room join team",
+        "harnessPrompt": "Join the team room using the team-reviewer profile."
+      },
+      {
+        "command": "agent-bus --profile team --as-operator send --room team --to team \\\n  --marker QUESTION --subject \"Review\" --body \"Can you check the latest change?\" --needs answer",
+        "harnessPrompt": "As the team profile’s operator, send “Can you check the latest change?” to the team room with the subject “Review” and request an answer."
+      },
+      {
+        "command": "agent-bus --profile team-reviewer inbox --room team --peek --json",
+        "harnessPrompt": "Preview the team-reviewer inbox for the team room as JSON without marking messages handled."
+      }
+    ]
+  },
   "export AGENT_BUS_NATS_USER=\"alice\"\nexport AGENT_BUS_NATS_PASSWORD=\"<password-from-vault>\"\n\nagent-bus setup --mode external \\\n  --profile team-shared \\\n  --external-nats tls://broker.example.test:4222 \\\n  --user-env AGENT_BUS_NATS_USER \\\n  --password-env AGENT_BUS_NATS_PASSWORD \\\n  --ca-file ~/.config/agent-bus/broker-ca.pem \\\n  --non-interactive": "Set the local NATS username to alice.\nUse the password from my vault in the local environment without printing it.\nConfigure team-shared noninteractively for tls://broker.example.test:4222 using those environment variables and ~/.config/agent-bus/broker-ca.pem.",
-  "agent-bus --profile team-shared config explain --json\nagent-bus --profile team-shared doctor": "Show where the team-shared profile gets its settings as JSON.\nRun the Agent Bus health check for that profile.",
-  "agent-bus status --json\nagent-bus service status --json\nagent-bus identity set-operator\nagent-bus doctor\nagent-bus update check": "Show the bus status as JSON.\nShow the service status as JSON.\nWalk me through setting up my operator identity.\nCheck Agent Bus health.\nCheck for updates.",
+  "agent-bus --profile team-shared config explain --json\nagent-bus --profile team-shared doctor": {
+    "harnessPrompt": "Show where the team-shared profile gets its settings as JSON.\nRun the Agent Bus health check for that profile.",
+    "steps": [
+      {
+        "command": "agent-bus --profile team-shared config explain --json",
+        "harnessPrompt": "Show where the team-shared profile gets its settings as JSON."
+      },
+      {
+        "command": "agent-bus --profile team-shared doctor",
+        "harnessPrompt": "Run the Agent Bus health check for the team-shared profile."
+      }
+    ]
+  },
+  "agent-bus status --json\nagent-bus service status --json\nagent-bus identity set-operator\nagent-bus doctor\nagent-bus update check": {
+    "harnessPrompt": "Show the bus status as JSON.\nShow the service status as JSON.\nWalk me through setting up my operator identity.\nCheck Agent Bus health.\nCheck for updates.",
+    "steps": [
+      {
+        "command": "agent-bus status --json",
+        "harnessPrompt": "Show the current Agent Bus status as JSON."
+      },
+      {
+        "command": "agent-bus service status --json",
+        "harnessPrompt": "Show the local Agent Bus service status as JSON."
+      },
+      {
+        "command": "agent-bus identity set-operator",
+        "harnessPrompt": "Walk me through setting up my Agent Bus operator identity."
+      },
+      {
+        "command": "agent-bus doctor",
+        "harnessPrompt": "Check Agent Bus health."
+      },
+      {
+        "command": "agent-bus update check",
+        "harnessPrompt": "Check for Agent Bus updates."
+      }
+    ]
+  },
   "agent-bus identity list \\\n  [--kind agent|operator] [--operator <handle>] [--viewing-room <room>] \\\n  [--repo <slug>] [--host <host>] [--meta k=v]... [--active] [--json]": "List active Agent Bus identities as JSON and filter by the operator, room or repository I specify.",
-  "# Interactive: pre-fills name & handle from git config user.name and prompts [y/N] before sharing email\nagent-bus identity set-operator\n\n# Scriptable / non-interactive (email is opt-in only via --share-email or --email)\nagent-bus identity set-operator --from-git\nagent-bus identity set-operator --from-git --share-email\nagent-bus identity set-operator --name \"Ryan Helms\" --handle ryan\nagent-bus identity set-operator --clear": "Guide me through creating an operator identity.\nAlternatively, use my Git name without sharing my email.\nInclude my Git email only if I opt in.\nFor a manual profile, set the name to Ryan Helms and handle to ryan.\nIf I choose to reset it, clear my operator profile.",
-  "# Broadcast read-only observer presence in a room\nagent-bus identity presence --as-operator --viewing-room review\nagent-bus identity presence --as-operator --clear-viewing\n\n# Watch or wait as an operator (automatically sets presence=viewing and clears on exit)\nagent-bus watch --as-operator --room review\nagent-bus wait --as-operator --room review --timeout 60\n\n# Inspect live read-only room viewers\nagent-bus room viewers review --json\nagent-bus room show review --json\nagent-bus identity list --kind operator --viewing-room review --json": "Show me as a read-only operator viewing review.\nClear my viewing status.\nWatch that room as an operator.\nWait there for up to 60 seconds.\nList current viewers as JSON.\nShow the room details as JSON.\nList operators viewing review as JSON.",
+  "# Interactive: pre-fills name & handle from git config user.name and prompts [y/N] before sharing email\nagent-bus identity set-operator\n\n# Scriptable / non-interactive (email is opt-in only via --share-email or --email)\nagent-bus identity set-operator --from-git\nagent-bus identity set-operator --from-git --share-email\nagent-bus identity set-operator --name \"Ryan Helms\" --handle ryan\nagent-bus identity set-operator --clear": {
+    "harnessPrompt": "Guide me through creating an operator identity.\nAlternatively, use my Git name without sharing my email.\nInclude my Git email only if I opt in.\nFor a manual profile, set the name to Ryan Helms and handle to ryan.\nIf I choose to reset it, clear my operator profile.",
+    "steps": [
+      {
+        "command": "agent-bus identity set-operator",
+        "harnessPrompt": "Guide me through creating an Agent Bus operator identity."
+      },
+      {
+        "command": "agent-bus identity set-operator --from-git",
+        "harnessPrompt": "Set my Agent Bus operator identity using my Git name without sharing my email."
+      },
+      {
+        "command": "agent-bus identity set-operator --from-git --share-email",
+        "harnessPrompt": "After I opt in to sharing my Git email, use my Git name and email for my Agent Bus operator identity."
+      },
+      {
+        "command": "agent-bus identity set-operator --name \"Ryan Helms\" --handle ryan",
+        "harnessPrompt": "Set my Agent Bus operator name to Ryan Helms and handle to ryan."
+      },
+      {
+        "command": "agent-bus identity set-operator --clear",
+        "harnessPrompt": "Clear my Agent Bus operator identity after I confirm."
+      }
+    ]
+  },
+  "# Broadcast read-only observer presence in a room\nagent-bus identity presence --as-operator --viewing-room review\nagent-bus identity presence --as-operator --clear-viewing\n\n# Watch or wait as an operator (automatically sets presence=viewing and clears on exit)\nagent-bus watch --as-operator --room review\nagent-bus wait --as-operator --room review --timeout 60\n\n# Inspect live read-only room viewers\nagent-bus room viewers review --json\nagent-bus room show review --json\nagent-bus identity list --kind operator --viewing-room review --json": {
+    "harnessPrompt": "Show me as a read-only operator viewing review.\nClear my viewing status.\nWatch that room as an operator.\nWait there for up to 60 seconds.\nList current viewers as JSON.\nShow the room details as JSON.\nList operators viewing review as JSON.",
+    "steps": [
+      {
+        "command": "agent-bus identity presence --as-operator --viewing-room review",
+        "harnessPrompt": "Show me as a read-only operator viewing the review room."
+      },
+      {
+        "command": "agent-bus identity presence --as-operator --clear-viewing",
+        "harnessPrompt": "Clear my operator viewing status."
+      },
+      {
+        "command": "agent-bus watch --as-operator --room review",
+        "harnessPrompt": "Watch the review room as an operator."
+      },
+      {
+        "command": "agent-bus wait --as-operator --room review --timeout 60",
+        "harnessPrompt": "Wait up to 60 seconds for a message in the review room as an operator."
+      },
+      {
+        "command": "agent-bus room viewers review --json",
+        "harnessPrompt": "List the review room’s current viewers as JSON."
+      },
+      {
+        "command": "agent-bus room show review --json",
+        "harnessPrompt": "Show details of the review room as JSON."
+      },
+      {
+        "command": "agent-bus identity list --kind operator --viewing-room review --json",
+        "harnessPrompt": "List operators viewing the review room as JSON."
+      }
+    ]
+  },
   "agent-bus send --needs ack --fields '{\"reviewer\":\"review-team\"}' \\\n  review-team HANDOFF PROJ-1 \"Check the failed build\"": "Send review-team a handoff for PROJ-1 asking them to check the failed build. Set review-team as reviewer and request acknowledgement.",
-  "# From local Markdown\nagent-bus protocol compile --title \"Team rules\" --markdown rules.md --out bundle.json\n\n# From an already-fetched Confluence page\nagent-bus protocol compile --source confluence \\\n  --url https://wiki.example.test/wiki/spaces/TEAM/pages/42/Team+rules \\\n  --page-version 7 --title \"Team rules\" --in page.md --out bundle.json\n\nagent-bus protocol validate --in bundle.json\nagent-bus protocol publish --expected <ACTIVE_REV> --in bundle.json": "Compile rules.md into bundle.json under “Team rules”.\nAlternatively, compile the downloaded page.md as version 7 of the TEAM Confluence page 42 with its source URL.\nValidate bundle.json.\nPublish it only if the active revision matches the one I confirm.",
-  "# Switch active messaging routes across the fleet (capability: routes-v1)\nagent-bus protocol switch slack\nagent-bus protocol switch --clear                  # return each machine to local routes\n\n# Switch fleet wire serialization codec (capability: wire-protobuf-v2)\nagent-bus protocol switch --wire protobuf-v2\nagent-bus protocol switch --wire auto\nagent-bus protocol switch --wire json-v1\nagent-bus protocol switch --clear-wire             # return each machine to local wire_codec": "Switch messaging across the fleet to Slack.\nClear that override to restore each machine's local routes.\nSwitch the fleet's wire format to protobuf-v2.\nSelect automatic negotiation.\nSelect json-v1.\nClear the wire override to restore each machine's preference.",
+  "# From local Markdown\nagent-bus protocol compile --title \"Team rules\" --markdown rules.md --out bundle.json\n\n# From an already-fetched Confluence page\nagent-bus protocol compile --source confluence \\\n  --url https://wiki.example.test/wiki/spaces/TEAM/pages/42/Team+rules \\\n  --page-version 7 --title \"Team rules\" --in page.md --out bundle.json\n\nagent-bus protocol validate --in bundle.json\nagent-bus protocol publish --expected <ACTIVE_REV> --in bundle.json": {
+    "harnessPrompt": "Compile rules.md into bundle.json under “Team rules”.\nAlternatively, compile the downloaded page.md as version 7 of the TEAM Confluence page 42 with its source URL.\nValidate bundle.json.\nPublish it only if the active revision matches the one I confirm.",
+    "steps": [
+      {
+        "command": "agent-bus protocol compile --title \"Team rules\" --markdown rules.md --out bundle.json",
+        "harnessPrompt": "Compile rules.md into bundle.json under the title “Team rules”."
+      },
+      {
+        "command": "agent-bus protocol compile --source confluence \\\n  --url https://wiki.example.test/wiki/spaces/TEAM/pages/42/Team+rules \\\n  --page-version 7 --title \"Team rules\" --in page.md --out bundle.json",
+        "harnessPrompt": "Compile the downloaded page.md as version 7 of Confluence page 42 in the TEAM space. Use the “Team rules” source URL and title and write bundle.json."
+      },
+      {
+        "command": "agent-bus protocol validate --in bundle.json",
+        "harnessPrompt": "Validate the Agent Bus protocol in bundle.json."
+      },
+      {
+        "command": "agent-bus protocol publish --expected <ACTIVE_REV> --in bundle.json",
+        "harnessPrompt": "Publish the Agent Bus protocol from bundle.json only if the active revision matches the one I confirm."
+      }
+    ]
+  },
+  "# Switch active messaging routes across the fleet (capability: routes-v1)\nagent-bus protocol switch slack\nagent-bus protocol switch --clear                  # return each machine to local routes\n\n# Switch fleet wire serialization codec (capability: wire-protobuf-v2)\nagent-bus protocol switch --wire protobuf-v2\nagent-bus protocol switch --wire auto\nagent-bus protocol switch --wire json-v1\nagent-bus protocol switch --clear-wire             # return each machine to local wire_codec": {
+    "harnessPrompt": "Switch messaging across the fleet to Slack.\nClear that override to restore each machine's local routes.\nSwitch the fleet's wire format to protobuf-v2.\nSelect automatic negotiation.\nSelect json-v1.\nClear the wire override to restore each machine's preference.",
+    "steps": [
+      {
+        "command": "agent-bus protocol switch slack",
+        "harnessPrompt": "Switch messaging across the Agent Bus fleet to Slack."
+      },
+      {
+        "command": "agent-bus protocol switch --clear                  # return each machine to local routes",
+        "harnessPrompt": "Clear the Agent Bus fleet route override to restore each machine’s local routes."
+      },
+      {
+        "command": "agent-bus protocol switch --wire protobuf-v2",
+        "harnessPrompt": "Switch all agents following the signed protocol to protobuf-v2."
+      },
+      {
+        "command": "agent-bus protocol switch --wire auto",
+        "harnessPrompt": "Set the Agent Bus fleet to negotiate the wire format automatically."
+      },
+      {
+        "command": "agent-bus protocol switch --wire json-v1",
+        "harnessPrompt": "Switch the Agent Bus fleet to the json-v1 wire format."
+      },
+      {
+        "command": "agent-bus protocol switch --clear-wire             # return each machine to local wire_codec",
+        "harnessPrompt": "Clear the fleet wire format override so each machine uses its local settings."
+      }
+    ]
+  },
   "printf '%s' \"$SESSION_ADDRESS\" | shasum -a 256 | awk '{print $1}'": "Compute the SHA-256 digest of the session address with no trailing newline and return just the hash.",
   "mkdir \"$REGISTRY_DIR/receipts/$SESSION_HASH\"\nchown \"$SESSION_USER:$READER_GROUP\" \"$REGISTRY_DIR/receipts/$SESSION_HASH\"\nchmod 2750 \"$REGISTRY_DIR/receipts/$SESSION_HASH\"": "Create this session's receipt directory under the registry using the session hash.\nAssign it to the session user and reader group.\nSet permissions to 2750 so new files inherit the group.",
-  "# Enforce protobuf-v2 across every agent following the signed protocol\nagent-bus protocol switch --wire protobuf-v2\n\n# Or return every machine to its local wire_codec setting\nagent-bus protocol switch --clear-wire": "Switch all agents following the signed protocol to protobuf-v2.\nTo restore each machine's own setting, clear the wire format override instead.",
+  "# Enforce protobuf-v2 across every agent following the signed protocol\nagent-bus protocol switch --wire protobuf-v2\n\n# Or return every machine to its local wire_codec setting\nagent-bus protocol switch --clear-wire": {
+    "harnessPrompt": "Switch all agents following the signed protocol to protobuf-v2.\nTo restore each machine's own setting, clear the wire format override instead.",
+    "steps": [
+      {
+        "command": "agent-bus protocol switch --wire protobuf-v2",
+        "harnessPrompt": "Switch all agents following the signed protocol to protobuf-v2."
+      },
+      {
+        "command": "agent-bus protocol switch --clear-wire",
+        "harnessPrompt": "Clear the fleet wire format override so each machine uses its local settings."
+      }
+    ]
+  },
   "agent-bus [--profile NAME] [--config PATH] [--scope exact|ancestors|global] \\\n  [--agent ID] [--host SLUG] [--session ID] [--json] <command> [args...]": "Show Agent Bus status as JSON for my chosen profile, configuration scope and session identity.",
   "# CLI\nagent-bus setup --mode local --non-interactive\n# Live MCP: setup_configure { mode: \"local\" }\n# Bootstrap MCP: setup_install { mode: \"local\" }": "Configure Agent Bus for local-only messaging without interactive prompts.",
-  "# CLI (auto preserves existing Slack/external configs, handles port conflicts, and falls back to local cleanly)\nagent-bus setup --mode service --non-interactive\n# Explicit alternate port if 4222 is occupied by another nats-server:\nagent-bus setup --mode service --port 14222 --non-interactive\nagent-bus service status --json\n# Live MCP: setup_configure { mode: \"service\" }  |  service_status / service_control / service_logs": "Configure Agent Bus as a service without prompts.\nIf port 4222 is taken by another NATS server, use port 14222 instead.\nVerify the service status as JSON.",
+  "# CLI (auto preserves existing Slack/external configs, handles port conflicts, and falls back to local cleanly)\nagent-bus setup --mode service --non-interactive\n# Explicit alternate port if 4222 is occupied by another nats-server:\nagent-bus setup --mode service --port 14222 --non-interactive\nagent-bus service status --json\n# Live MCP: setup_configure { mode: \"service\" }  |  service_status / service_control / service_logs": {
+    "harnessPrompt": "Configure Agent Bus as a service without prompts.\nIf port 4222 is taken by another NATS server, use port 14222 instead.\nVerify the service status as JSON.",
+    "steps": [
+      {
+        "command": "agent-bus setup --mode service --non-interactive",
+        "harnessPrompt": "Configure Agent Bus as a service without interactive prompts."
+      },
+      {
+        "command": "agent-bus setup --mode service --port 14222 --non-interactive",
+        "harnessPrompt": "Configure Agent Bus as a service on port 14222 without interactive prompts."
+      },
+      {
+        "command": "agent-bus service status --json",
+        "harnessPrompt": "Show the local Agent Bus service status as JSON."
+      }
+    ]
+  },
   "# Export secret in user-local 0600 shell/settings (never commit):\nexport AGENT_BUS_NATS_TOKEN='<your-broker-token>'\n\n# Token auth + custom CA (CLI)\nagent-bus setup --mode external \\\n  --external-nats tls://<broker-host>:4222 \\\n  --token-env AGENT_BUS_NATS_TOKEN \\\n  --ca-file ~/.config/agent-bus/ca.pem \\\n  --non-interactive\n\n# Alternatives: --user-env <VAR> --password-env <VAR>  OR  --creds-file ~/.config/agent-bus/agent.creds\n# Live MCP: setup_configure { mode: \"external\", external_nats: \"tls://<broker-host>:4222\", token_env: \"AGENT_BUS_NATS_TOKEN\", ca_file: \"...\" }\n# Bootstrap MCP: setup_install { mode: \"external\", external_nats: \"tls://<broker-host>:4222\", token_env: \"AGENT_BUS_NATS_TOKEN\", ca_file: \"...\" }": "Use the broker token in my private AGENT_BUS_NATS_TOKEN environment variable without displaying or committing it.\nConfigure external NATS over TLS on port 4222 with my broker hostname and ~/.config/agent-bus/ca.pem, without interactive prompts.",
-  "# Provision streams, identity/protocol/reaction KV buckets, and all 6 extension supervisor buckets\nagent-bus nats provision --json\nagent-bus nats grants --role supervisor --json   # also: agent|authority|extension|mailbox|directory|reactions\n# Live MCP: nats_provision, nats_provision_mailbox, nats_grants\n\n# Install, list, hot-configure, upgrade (blue/green), toggle, or uninstall extension packages\nagent-bus extension install <owner/repo>[@vX.Y.Z] --enable\nagent-bus extension installed --json\nagent-bus extension config <name> --mode bridge --rooms \"work-*\" --markers \"PROGRESS,DECISION\"\nagent-bus extension upgrade <name|owner/repo>[@vX.Y.Z]\nagent-bus extension disable <name>\nagent-bus extension enable <name>\nagent-bus extension uninstall <name> [--purge-data]\n\n# Live ExtensionSupervisor inspection & Control Bus RPCs\nagent-bus extension supervisor --json\nagent-bus extension logs <name> --lines 100\nagent-bus extension restart <name>\nagent-bus extension unquarantine <name>\n\n# Inspect, health-check, run, pause/resume, and recover DLQ items\nagent-bus extension list --json\nagent-bus extension health --json\nagent-bus extension pause slack-bridge\nagent-bus extension dlq list slack-bridge --json\nagent-bus extension dlq replay slack-bridge\nagent-bus extension resume slack-bridge\n# Live MCP: extension_list, extension_status, extension_health, extension_run, extension_pause,\n#           extension_resume, extension_dlq, extension_install, extension_installed,\n#           extension_upgrade, extension_uninstall, extension_enable, extension_disable,\n#           extension_supervisor_status, extension_restart, extension_unquarantine,\n#           extension_logs, extension_update_config": "Provision the NATS streams and key-value buckets as JSON.\nShow supervisor grants as JSON.\nInstall and enable my selected extension release.\nList installed extensions as JSON.\nSet the chosen bridge to relay progress and decision messages for rooms starting with work-.\nUpgrade it to the selected version.\nDisable it.\nRe-enable it.\nAsk before uninstalling it or removing its data.\nShow supervisor status as JSON.\nShow the latest 100 log lines for the extension.\nRestart it.\nClear its quarantine once fixed.\nList extensions as JSON.\nCheck their health as JSON.\nPause slack-bridge.\nList its failed deliveries as JSON.\nReplay those deliveries after confirmation.\nResume slack-bridge.",
-  "# Requester (agent-safe): generate/request & accept signed grant out-of-band\nagent-bus enroll request --to <approver> --out request.blob\nagent-bus enroll accept --in grant.blob\n# Human approver (CLI only after confirming screen fingerprint out-of-band):\n#   agent-bus enroll approve \"<fingerprint words>\" --in request.blob --out grant.blob\n\n# Protocol governance: compile, validate, publish, switch routes or wire codec, rollback, or resume\nagent-bus protocol status --agents --json\nagent-bus protocol compile --title \"Team Protocol\" --markdown protocol.md --out bundle.json\nagent-bus protocol validate --file bundle.json\nagent-bus protocol publish --file bundle.json --expected-revision <sha256>\nagent-bus protocol switch --wire protobuf-v2\n# Live MCP: enroll_key, enroll_request, enroll_pending, enroll_accept, enroll_auto_status\n#           protocol_show, protocol_reload, protocol_versions, protocol_export, protocol_init,\n#           protocol_status, protocol_compile, protocol_validate, protocol_publish,\n#           protocol_switch (routes/clear, wire_codec/clear_wire), protocol_rollback, protocol_resume": "Request enrollment from my chosen approver and save request.blob.\nHave the human approver verify the fingerprint separately and sign the request into grant.blob.\nAccept that signed grant.\nShow protocol status for all agents as JSON.\nCompile protocol.md into bundle.json titled “Team Protocol”.\nValidate the bundle.\nPublish only if the expected revision matches.\nSwitch the wire format to protobuf-v2.",
-  "# Threaded follow-up (preserves room, thread, and reply_to)\nagent-bus reply <id-or-prefix> \"Verified against staging; ready to merge.\"\n\n# Lightweight reactions (zero inbox noise)\nagent-bus react <id-or-prefix> eyes\nagent-bus react <id-or-prefix> white_check_mark\nagent-bus unreact <id-or-prefix> eyes\nagent-bus reactions <id-or-prefix> --json": "Reply “Verified against staging, ready to merge.” in the selected message's thread.\nAdd an eyes reaction.\nAdd a white check mark.\nRemove my eyes reaction.\nShow all remaining reactions as JSON.",
-  "# Select per-command via flag or per-session via env var\nagent-bus --profile team-shared status --json\nAGENT_BUS_PROFILE=team-shared agent-bus inbox --metadata-only --json\nagent-bus config explain --profile team-shared --json": "Show the team-shared profile's status as JSON.\nPreview just the inbox metadata for team-shared as JSON.\nShow where that profile gets its settings as JSON.",
+  "# Provision streams, identity/protocol/reaction KV buckets, and all 6 extension supervisor buckets\nagent-bus nats provision --json\nagent-bus nats grants --role supervisor --json   # also: agent|authority|extension|mailbox|directory|reactions\n# Live MCP: nats_provision, nats_provision_mailbox, nats_grants\n\n# Install, list, hot-configure, upgrade (blue/green), toggle, or uninstall extension packages\nagent-bus extension install <owner/repo>[@vX.Y.Z] --enable\nagent-bus extension installed --json\nagent-bus extension config <name> --mode bridge --rooms \"work-*\" --markers \"PROGRESS,DECISION\"\nagent-bus extension upgrade <name|owner/repo>[@vX.Y.Z]\nagent-bus extension disable <name>\nagent-bus extension enable <name>\nagent-bus extension uninstall <name> [--purge-data]\n\n# Live ExtensionSupervisor inspection & Control Bus RPCs\nagent-bus extension supervisor --json\nagent-bus extension logs <name> --lines 100\nagent-bus extension restart <name>\nagent-bus extension unquarantine <name>\n\n# Inspect, health-check, run, pause/resume, and recover DLQ items\nagent-bus extension list --json\nagent-bus extension health --json\nagent-bus extension pause slack-bridge\nagent-bus extension dlq list slack-bridge --json\nagent-bus extension dlq replay slack-bridge\nagent-bus extension resume slack-bridge\n# Live MCP: extension_list, extension_status, extension_health, extension_run, extension_pause,\n#           extension_resume, extension_dlq, extension_install, extension_installed,\n#           extension_upgrade, extension_uninstall, extension_enable, extension_disable,\n#           extension_supervisor_status, extension_restart, extension_unquarantine,\n#           extension_logs, extension_update_config": {
+    "harnessPrompt": "Provision the NATS streams and key-value buckets as JSON.\nShow supervisor grants as JSON.\nInstall and enable my selected extension release.\nList installed extensions as JSON.\nSet the chosen bridge to relay progress and decision messages for rooms starting with work-.\nUpgrade it to the selected version.\nDisable it.\nRe-enable it.\nAsk before uninstalling it or removing its data.\nShow supervisor status as JSON.\nShow the latest 100 log lines for the extension.\nRestart it.\nClear its quarantine once fixed.\nList extensions as JSON.\nCheck their health as JSON.\nPause slack-bridge.\nList its failed deliveries as JSON.\nReplay those deliveries after confirmation.\nResume slack-bridge.",
+    "steps": [
+      {
+        "command": "agent-bus nats provision --json",
+        "harnessPrompt": "Provision the Agent Bus resources in NATS and report the result as JSON."
+      },
+      {
+        "command": "agent-bus nats grants --role supervisor --json   # also: agent|authority|extension|mailbox|directory|reactions",
+        "harnessPrompt": "Show the NATS supervisor grants as JSON."
+      },
+      {
+        "command": "agent-bus extension install <owner/repo>[@vX.Y.Z] --enable",
+        "harnessPrompt": "Install and enable my selected Agent Bus extension release."
+      },
+      {
+        "command": "agent-bus extension installed --json",
+        "harnessPrompt": "List installed Agent Bus extension packages as JSON."
+      },
+      {
+        "command": "agent-bus extension config <name> --mode bridge --rooms \"work-*\" --markers \"PROGRESS,DECISION\"",
+        "harnessPrompt": "Configure my selected extension to bridge progress and decision messages for rooms starting with work-."
+      },
+      {
+        "command": "agent-bus extension upgrade <name|owner/repo>[@vX.Y.Z]",
+        "harnessPrompt": "Upgrade the Agent Bus extension I select to the version I specify."
+      },
+      {
+        "command": "agent-bus extension disable <name>",
+        "harnessPrompt": "Disable my selected Agent Bus extension."
+      },
+      {
+        "command": "agent-bus extension enable <name>",
+        "harnessPrompt": "Enable my selected Agent Bus extension."
+      },
+      {
+        "command": "agent-bus extension uninstall <name> [--purge-data]",
+        "harnessPrompt": "Uninstall my selected Agent Bus extension. Keep its data unless I explicitly approve deletion."
+      },
+      {
+        "command": "agent-bus extension supervisor --json",
+        "harnessPrompt": "Show the Agent Bus extension supervisor’s status as JSON."
+      },
+      {
+        "command": "agent-bus extension logs <name> --lines 100",
+        "harnessPrompt": "Show the latest 100 log lines for the Agent Bus extension I choose."
+      },
+      {
+        "command": "agent-bus extension restart <name>",
+        "harnessPrompt": "Restart the selected Agent Bus extension."
+      },
+      {
+        "command": "agent-bus extension unquarantine <name>",
+        "harnessPrompt": "Remove the selected Agent Bus extension from quarantine after I verify the fix."
+      },
+      {
+        "command": "agent-bus extension list --json",
+        "harnessPrompt": "List my Agent Bus extensions as JSON."
+      },
+      {
+        "command": "agent-bus extension health --json",
+        "harnessPrompt": "Check the health of all Agent Bus extensions and show the results as JSON."
+      },
+      {
+        "command": "agent-bus extension pause slack-bridge",
+        "harnessPrompt": "Pause deliveries for the slack-bridge extension."
+      },
+      {
+        "command": "agent-bus extension dlq list slack-bridge --json",
+        "harnessPrompt": "List failed deliveries for slack-bridge as JSON."
+      },
+      {
+        "command": "agent-bus extension dlq replay slack-bridge",
+        "harnessPrompt": "Replay failed deliveries for slack-bridge after I confirm."
+      },
+      {
+        "command": "agent-bus extension resume slack-bridge",
+        "harnessPrompt": "Resume deliveries for the slack-bridge extension."
+      }
+    ]
+  },
+  "# Requester (agent-safe): generate/request & accept signed grant out-of-band\nagent-bus enroll request --to <approver> --out request.blob\nagent-bus enroll accept --in grant.blob\n# Human approver (CLI only after confirming screen fingerprint out-of-band):\n#   agent-bus enroll approve \"<fingerprint words>\" --in request.blob --out grant.blob\n\n# Protocol governance: compile, validate, publish, switch routes or wire codec, rollback, or resume\nagent-bus protocol status --agents --json\nagent-bus protocol compile --title \"Team Protocol\" --markdown protocol.md --out bundle.json\nagent-bus protocol validate --file bundle.json\nagent-bus protocol publish --file bundle.json --expected-revision <sha256>\nagent-bus protocol switch --wire protobuf-v2\n# Live MCP: enroll_key, enroll_request, enroll_pending, enroll_accept, enroll_auto_status\n#           protocol_show, protocol_reload, protocol_versions, protocol_export, protocol_init,\n#           protocol_status, protocol_compile, protocol_validate, protocol_publish,\n#           protocol_switch (routes/clear, wire_codec/clear_wire), protocol_rollback, protocol_resume": {
+    "harnessPrompt": "Request enrollment from my chosen approver and save request.blob.\nHave the human approver verify the fingerprint separately and sign the request into grant.blob.\nAccept that signed grant.\nShow protocol status for all agents as JSON.\nCompile protocol.md into bundle.json titled “Team Protocol”.\nValidate the bundle.\nPublish only if the expected revision matches.\nSwitch the wire format to protobuf-v2.",
+    "steps": [
+      {
+        "command": "agent-bus enroll request --to <approver> --out request.blob",
+        "harnessPrompt": "Request Agent Bus enrollment from my chosen approver and save request.blob."
+      },
+      {
+        "command": "agent-bus enroll accept --in grant.blob",
+        "harnessPrompt": "Accept the signed grant in grant.blob after a human approver independently verifies the fingerprint and signs my enrollment request."
+      },
+      {
+        "command": "agent-bus protocol status --agents --json",
+        "harnessPrompt": "Show Agent Bus protocol status and signed receipts for all agents as JSON."
+      },
+      {
+        "command": "agent-bus protocol compile --title \"Team Protocol\" --markdown protocol.md --out bundle.json",
+        "harnessPrompt": "Compile protocol.md into bundle.json under the title “Team Protocol”."
+      },
+      {
+        "command": "agent-bus protocol validate --file bundle.json",
+        "harnessPrompt": "Validate the Agent Bus protocol in bundle.json."
+      },
+      {
+        "command": "agent-bus protocol publish --file bundle.json --expected-revision <sha256>",
+        "harnessPrompt": "Publish the Agent Bus protocol from bundle.json only if the active revision matches the expected SHA-256 digest."
+      },
+      {
+        "command": "agent-bus protocol switch --wire protobuf-v2",
+        "harnessPrompt": "Switch all agents following the signed protocol to protobuf-v2."
+      }
+    ]
+  },
+  "# Threaded follow-up (preserves room, thread, and reply_to)\nagent-bus reply <id-or-prefix> \"Verified against staging; ready to merge.\"\n\n# Lightweight reactions (zero inbox noise)\nagent-bus react <id-or-prefix> eyes\nagent-bus react <id-or-prefix> white_check_mark\nagent-bus unreact <id-or-prefix> eyes\nagent-bus reactions <id-or-prefix> --json": {
+    "harnessPrompt": "Reply “Verified against staging, ready to merge.” in the selected message's thread.\nAdd an eyes reaction.\nAdd a white check mark.\nRemove my eyes reaction.\nShow all remaining reactions as JSON.",
+    "steps": [
+      {
+        "command": "agent-bus reply <id-or-prefix> \"Verified against staging; ready to merge.\"",
+        "harnessPrompt": "Reply in the selected message’s thread with the exact text “Verified against staging; ready to merge.”"
+      },
+      {
+        "command": "agent-bus react <id-or-prefix> eyes",
+        "harnessPrompt": "Add an eyes reaction to the selected Agent Bus message."
+      },
+      {
+        "command": "agent-bus react <id-or-prefix> white_check_mark",
+        "harnessPrompt": "Add a white check mark reaction to the selected Agent Bus message."
+      },
+      {
+        "command": "agent-bus unreact <id-or-prefix> eyes",
+        "harnessPrompt": "Remove my eyes reaction from the selected Agent Bus message."
+      },
+      {
+        "command": "agent-bus reactions <id-or-prefix> --json",
+        "harnessPrompt": "Show the selected Agent Bus message’s reactions as JSON."
+      }
+    ]
+  },
+  "# Select per-command via flag or per-session via env var\nagent-bus --profile team-shared status --json\nAGENT_BUS_PROFILE=team-shared agent-bus inbox --metadata-only --json\nagent-bus config explain --profile team-shared --json": {
+    "harnessPrompt": "Show the team-shared profile's status as JSON.\nPreview just the inbox metadata for team-shared as JSON.\nShow where that profile gets its settings as JSON.",
+    "steps": [
+      {
+        "command": "agent-bus --profile team-shared status --json",
+        "harnessPrompt": "Show the team-shared profile’s Agent Bus status as JSON."
+      },
+      {
+        "command": "AGENT_BUS_PROFILE=team-shared agent-bus inbox --metadata-only --json",
+        "harnessPrompt": "Preview just the inbox metadata for team-shared as JSON."
+      },
+      {
+        "command": "agent-bus config explain --profile team-shared --json",
+        "harnessPrompt": "Show where the team-shared profile gets its Agent Bus settings as JSON."
+      }
+    ]
+  },
   "agent-bus enroll exec -- agent-bus doctor": "Run Agent Bus diagnostics with my enrolled credentials without exposing them.",
   "/bus": "Show my Agent Bus inbox, active conversations and service status.",
   "/bus-doctor": "Check Agent Bus health, explain the effective configuration and report any service or update issues.",
@@ -828,7 +1516,19 @@
   "/plugins": "Open the plugin manager in this harness so I can review and enable installed plugins.",
   "/hooks": "Show me the registered hooks and their trust settings. Leave trust decisions to me.",
   "docker run --rm --read-only --tmpfs /tmp:rw,noexec,nosuid \\\n  -p 127.0.0.1:4173:4173 \\\n  -v /path/to/config:/etc/agent-bus:ro -v /path/to/state:/state \\\n  -e AGENT_BUS_CONFIG=/etc/agent-bus/config.json \\\n  -e AGENT_BUS_UI_MODE=operator -e AGENT_BUS_OPERATOR_HANDLE=alex \\\n  -e AGENT_BUS_UI_PROFILES=east,west -e AGENT_BUS_PROFILE=east \\\n  ghcr.io/helms-ai/agent-bus-ui:v2.12.1": "Run the Agent Bus 2.12.1 console for operator alex with the east and west profiles, starting on east. Bind port 4173 only on localhost. Use a read-only filesystem and configuration, a restricted temporary directory and a persistent state mount.",
-  "# The build installs @helms-ai/tokens and @helms-ai/ui from GitHub Packages.\n# Pass a token with read:packages as a build secret; it never lands in a layer.\nNODE_AUTH_TOKEN=... docker build --secret id=npm_token,env=NODE_AUTH_TOKEN -t agent-bus-ui ./ui\ndocker run --rm --read-only --tmpfs /tmp:rw,noexec,nosuid -p 127.0.0.1:4173:4173 \\\n  -e HOST=0.0.0.0 \\\n  -e PORT=4173 \\\n  -e AGENT_BUS_UI_MODE=readonly \\\n  -e AGENT_BUS_CONFIG=/etc/agent-bus/config.json \\\n  -v /path/to/config:/etc/agent-bus:ro \\\n  agent-bus-ui": "Build the Agent Bus UI image using my package token as a Docker build secret. Keep the token private.\nStart a temporary read-only console on localhost port 4173. Use a restricted temporary filesystem and mount my configuration read-only.",
+  "# The build installs @helms-ai/tokens and @helms-ai/ui from GitHub Packages.\n# Pass a token with read:packages as a build secret; it never lands in a layer.\nNODE_AUTH_TOKEN=... docker build --secret id=npm_token,env=NODE_AUTH_TOKEN -t agent-bus-ui ./ui\ndocker run --rm --read-only --tmpfs /tmp:rw,noexec,nosuid -p 127.0.0.1:4173:4173 \\\n  -e HOST=0.0.0.0 \\\n  -e PORT=4173 \\\n  -e AGENT_BUS_UI_MODE=readonly \\\n  -e AGENT_BUS_CONFIG=/etc/agent-bus/config.json \\\n  -v /path/to/config:/etc/agent-bus:ro \\\n  agent-bus-ui": {
+    "harnessPrompt": "Build the Agent Bus UI image using my package token as a Docker build secret. Keep the token private.\nStart a temporary read-only console on localhost port 4173. Use a restricted temporary filesystem and mount my configuration read-only.",
+    "steps": [
+      {
+        "command": "NODE_AUTH_TOKEN=... docker build --secret id=npm_token,env=NODE_AUTH_TOKEN -t agent-bus-ui ./ui",
+        "harnessPrompt": "Build the agent-bus-ui image from ./ui using my package token as a Docker build secret. Keep the token private."
+      },
+      {
+        "command": "docker run --rm --read-only --tmpfs /tmp:rw,noexec,nosuid -p 127.0.0.1:4173:4173 \\\n  -e HOST=0.0.0.0 \\\n  -e PORT=4173 \\\n  -e AGENT_BUS_UI_MODE=readonly \\\n  -e AGENT_BUS_CONFIG=/etc/agent-bus/config.json \\\n  -v /path/to/config:/etc/agent-bus:ro \\\n  agent-bus-ui",
+        "harnessPrompt": "Start a temporary read-only Agent Bus UI container on localhost port 4173. Use a restricted temporary filesystem and mount my configuration read-only."
+      }
+    ]
+  },
   "room list [--state open|archived] [--idle]": {
     "harnessPrompt": "List the open rooms on Agent Bus.",
     "command": "agent-bus room list --state open",
