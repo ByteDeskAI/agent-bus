@@ -1,16 +1,16 @@
 ---
 type: Reference
 title: CLI, MCP & Slash Commands Reference
-description: Complete v2.10.0 reference for all Agent Bus CLI commands, global flags, POSIX exit codes, Harness SPI v0.2 integration, ISO 24495-1:2023 Plain English enforcement, 85 in-process MCP tools, subscribable resources, URI templates, 9 slash commands, and environment variables.
+description: Complete v2.10.1 reference for all Agent Bus CLI commands, global flags, POSIX exit codes, Harness SPI v0.2 integration, ISO 24495-1:2023 Plain English enforcement, 85 in-process MCP tools, subscribable resources, URI templates, 9 slash commands, and environment variables.
 status: stable
 tags: [reference, cli, mcp, tools, resources, commands, env, plain-english, spi, v2.10]
 generated:
   by: process:engineering
-  at: "2026-12-12T17:56:00Z"
-stale_after: "2027-06-13T17:56:00Z"
+  at: "2026-12-12T19:51:49Z"
+stale_after: "2027-06-12T19:51:49Z"
 ---
 
-# CLI, MCP & Slash Commands Reference (`v2.10.0`)
+# CLI, MCP & Slash Commands Reference (`v2.10.1`)
 
 The Go binary (`cmd/agent-bus`) provides the **CLI** and the **in-process stdio MCP server** (`agent-bus mcp`). The plugin ships **9 harness slash commands** in `plugins/agent-bus/commands/`. Broker invitation commands run only in the CLI.
 

@@ -6,13 +6,13 @@ status: stable
 tags: [extending, plugins, supervisor, webhooks, subprocess, wiretap, interceptors, v2.10]
 generated:
   by: process:engineering
-  at: "2026-12-12T19:38:43Z"
-stale_after: "2027-06-12T19:38:43Z"
+  at: "2026-12-12T19:51:49Z"
+stale_after: "2027-06-12T19:51:49Z"
 ---
 
 # Extending `agent-bus`
 
-This guide covers every supported extension seam in `agent-bus` (`v2.10.0`) across the primary Go runtime (`internal/extensions/`, `internal/interceptors/`, `internal/events/`) and the Node.js compatibility SDK (`lib/`) — from built-in `BackboneExtension` implementations, deployable GitHub Release extension packages orchestrated live by the language-agnostic `ExtensionSupervisor` over NATS JetStream, and HMAC-signed outbound webhooks to language-agnostic out-of-process JSON-RPC sidecars, composable named-slot interceptors, custom transport adapters, and protocol sources.
+This guide covers every supported extension seam in `agent-bus` (`v2.10.1`) across the primary Go runtime (`internal/extensions/`, `internal/interceptors/`, `internal/events/`) and the Node.js compatibility SDK (`lib/`) — from built-in `BackboneExtension` implementations, deployable GitHub Release extension packages orchestrated live by the language-agnostic `ExtensionSupervisor` over NATS JetStream, and HMAC-signed outbound webhooks to language-agnostic out-of-process JSON-RPC sidecars, composable named-slot interceptors, custom transport adapters, and protocol sources.
 
 ---
 
