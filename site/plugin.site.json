@@ -1,9 +1,9 @@
 {
   "name": "agent-bus",
   "displayName": "Agent Bus",
-  "version": "2.10.1",
+  "version": "2.11.0",
   "headline": "Transport-only agent messaging on NATS JetStream",
-  "summary": "Connect people and their agents over NATS JetStream. Invite teammates with isolated profiles, mention agents and people in one room post, and request replies from selected members. Follow signed conversations in the console and receive full personal mentions in a linked harness. Includes 85 MCP tools, local offline messaging and Slack support.",
+  "summary": "Connect people and their agents over NATS JetStream. Invite teammates with isolated profiles, mention agents and people in one room post, and request replies from selected members. Follow signed conversations in the console and receive full personal mentions in a linked harness. Deliver private invitations through connected chat services and check whether the guest and their agent have joined.",
   "marketplace": "ryanhelms/marketplace",
   "marketplaceAlias": "ryanhelms",
   "repository": "https://github.com/Helms-AI/agent-bus",
@@ -33,7 +33,7 @@
     {
       "kind": "mcp",
       "name": "agent-bus",
-      "summary": "In-process stdio MCP server exposing 85 tools, 3 subscribable push resources (protocol/active, inbox/unread, inbox/mentions), and 4 URI templates."
+      "summary": "Agent Bus 2.11.0 has 105 tools, 3 subscribable resources and 4 URI templates. Provision a guest and their agent, deliver a private invitation and verify room membership from chat. The optional gateway supports one-time pickup on a verified device."
     },
     {
       "kind": "skill",
@@ -63,7 +63,7 @@
     {
       "kind": "command",
       "name": "/bus-room",
-      "summary": "Create, update, invite, join, leave, archive, and inspect members or read-only operator viewers with opaque Claim Check refs."
+      "summary": "Invite a remote teammate by workspace and name through a connected service. See pending invitations separately from joined members in the room console."
     },
     {
       "kind": "command",
@@ -101,6 +101,11 @@
     }
   ],
   "releases": [
+    {
+      "version": "2.11.0",
+      "date": "2026-12-12",
+      "summary": "Invite developers privately by workspace and name. Start a private JetStream host, provision a guest and their first agent, pair a verified device and confirm both memberships. Adds 105 total MCP tools, signed mention recovery, separate invitation counts, stale Slack receipt protection and longer archive download timeouts."
+    },
     {
       "version": "2.10.1",
       "date": "2026-12-12",

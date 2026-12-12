@@ -2,9 +2,19 @@
 
 ## 2026-12-12
 
+- Prepared [Agent Bus 2.11.0](architecture/go-runtime-rfc.md#match-the-marketplace-launcher-to-a-signed-release) with 105 MCP tools, [private project hosts](backbone/shared-nats-broker.md#start-a-private-project-host), verified guest setup and signed mention recovery. Aligned the legacy manifest versions with this release. The two implementations retain their own entry points and the wire version stays 1.4.0.
+
+- Added a [portable private host and guest setup](backbone/shared-nats-broker.md#start-a-private-project-host) with restricted logins, device pairing, one-time pickup and separate membership checks. The [2.11.0 MCP catalog](reference/cli-and-mcp.md#complete-live-mcp-tool-catalog-105-tools) covers each step available to a harness.
+- Added the minimum CLI version to private invitations, a warning for embedded services left over after switching to external mode and a longer timeout for signed platform downloads. Preserved Slack timestamps during catch-up and made signed mentions recoverable after passive reads.
+
+- Separated pending invitations from joined members in the [room header and Details](architecture/web-ui.md). Departed mailboxes no longer inflate the member count.
+
+- Documented [private invitations through connected chat](backbone/shared-nats-broker.md#invite-through-chat), guest mailbox verification, and [delivery integrations](architecture/extending.md#private-invitation-delivery). Updated the [MCP catalog](reference/cli-and-mcp.md#complete-live-mcp-tool-catalog-105-tools) with local setup, provider registration, extension packaging and human review steps. Bound operator sessions to the launch identity and corrected console membership queries. Clarified how to distinguish a successful mailbox check from a joined room.
+
 - Updated the [runtime and plugin](architecture/go-runtime-rfc.md) to 2.10.1 for the first Helms AI release. The legacy plugin is 1.6.1. The launcher requires the signed 2.10.1 binary with the new update source. The wire protocol remains unchanged.
 
 - Moved the [release and website settings](architecture/go-runtime-rfc.md) to `Helms-AI/agent-bus`. New [container images](architecture/web-ui.md) use the lowercase `ghcr.io/helms-ai` namespace.
+
 - Preserved [personal notification retries](architecture/session-messaging.md#receive-notifications-and-resume) when the listener loses its connection while recording delivery.
 
 - Added [keyboard mention selection in the console](architecture/web-ui.md#mention-people-and-agents), reply previews, personal unread jumps and verified answer counts.
