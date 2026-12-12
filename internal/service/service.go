@@ -10,6 +10,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -231,7 +232,7 @@ func resolveServicePaths(opts *Options) (*config.Config, error) {
 		Env:     env,
 		Profile: opts.Profile,
 	})
-	if err != nil && opts.Profile != "" && (buserr.HasCode(err, "not_found") || strings.Contains(err.Error(), "not found")) {
+	if opts.Profile != "" && errors.Is(err, config.ErrProfileNotFound) {
 		cfg, err = config.LoadConfig(config.LoadOptions{
 			CWD: opts.CWD,
 			Env: env,
@@ -871,7 +872,7 @@ func Run(ctx context.Context, opts Options, logOut io.Writer) error {
 	supervisorID := ""
 
 	// 1. Static config.json extensions (e.g., toc-wiretap, webhook, slack).
-	extHost, failedExts, extErr := bus.CreateStaticExtensionHostFaultIsolated(ctx, svcCfg, opts.Env, nil, protoRT, evBus, nil)
+	extHost, failedExts, extErr := bus.CreateStaticExtensionHostFaultIsolated(ctx, svcCfg, opts.Env, nil, protoRT, evBus, nil, dirRows)
 	if extErr != nil {
 		logLine("WARNING: extension host setup skipped (authority continues serving): %s", secrets.ScrubText(extErr.Error()))
 		if failedExts == nil {
@@ -1028,7 +1029,7 @@ func Run(ctx context.Context, opts Options, logOut io.Writer) error {
 
 	spiCtx, spiCancel := context.WithCancel(ctx)
 	spiSockPath := spi.DefaultSocketPath(opts.Env)
-	if spiSockPath != "" && opts.Env["AGENT_BUS_DISABLE_SPI_IPC"] != "1" {
+	if spiSockPath != "" && opts.Env["HARNESS_SPI_SESSION_BINDING"] != "" && opts.Env["AGENT_BUS_DISABLE_SPI_IPC"] != "1" {
 		go func() {
 			if sErr := bus.ServeSPIUnixSocket(spiCtx, bus.SPIProviderOptions{
 				CWD:     opts.CWD,

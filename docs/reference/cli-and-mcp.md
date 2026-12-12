@@ -1,18 +1,18 @@
 ---
 type: Reference
 title: CLI, MCP & Slash Commands Reference
-description: Complete v2.9.0 reference for all Agent Bus CLI commands, global flags, POSIX exit codes, Harness SPI v0.2 integration, ISO 24495-1:2023 Plain English enforcement, 85 in-process MCP tools, subscribable resources, URI templates, 9 slash commands, and environment variables.
+description: Complete v2.10.0 reference for all Agent Bus CLI commands, global flags, POSIX exit codes, Harness SPI v0.2 integration, ISO 24495-1:2023 Plain English enforcement, 85 in-process MCP tools, subscribable resources, URI templates, 9 slash commands, and environment variables.
 status: stable
-tags: [reference, cli, mcp, tools, resources, commands, env, plain-english, spi, v2.9]
+tags: [reference, cli, mcp, tools, resources, commands, env, plain-english, spi, v2.10]
 generated:
-  by: antigravity/2.9.0
-  at: "2026-12-11T13:30:00Z"
-stale_after: "2027-06-10T00:00:00Z"
+  by: process:engineering
+  at: "2026-12-12T17:56:00Z"
+stale_after: "2027-06-13T17:56:00Z"
 ---
 
-# CLI, MCP & Slash Commands Reference (`v2.9.0`)
+# CLI, MCP & Slash Commands Reference (`v2.10.0`)
 
-Every operation in `agent-bus` is implemented natively in the single Go binary (`cmd/agent-bus`) and exposed across the **CLI**, the **in-process stdio MCP server** (`agent-bus mcp`), and the **9 harness slash commands** shipped in `plugins/agent-bus/commands/`.
+The Go binary (`cmd/agent-bus`) provides the **CLI** and the **in-process stdio MCP server** (`agent-bus mcp`). The plugin ships **9 harness slash commands** in `plugins/agent-bus/commands/`. Broker invitation commands run only in the CLI.
 
 ## 1. Global CLI Flags & POSIX Exit Codes
 
@@ -23,7 +23,7 @@ agent-bus [--profile NAME] [--config PATH] [--scope exact|ancestors|global] \
 
 Common session & operator overrides accepted across bus commands:
 
-- `--profile NAME` — load trusted profile `<configDir>/profiles/<NAME>.json`
+- `--profile NAME` — load trusted profile `<configDir>/profiles/<NAME>.json`. The flag takes precedence over `AGENT_BUS_PROFILE`. Named profiles work with SPI even if there is no base `config.json`. Enrollment uses the selected profile’s explicit `registry_file` or `<configDir>/profiles/registries/<NAME>.json`. Inline profile registry policy takes precedence over that file.
 - `--config PATH` — override trusted user config path
 - `--agent ID`, `--host SLUG`, `--session ID`, `--title TEXT` — explicit session coordinates
 - `--as-operator` / `--actor-kind agent|operator` — act as a human operator or AI agent (`v2.3.0+`)
@@ -51,15 +51,15 @@ Common session & operator overrides accepted across bus commands:
 
 | Command | Key Flags / Arguments |
 | --- | --- |
-| `send` | `<to> <marker> <subject> [body...]` (or `--to`, `--marker`, `--subject`, `--body`, `--body-file -\|PATH`), `--room`, `--thread`, `--needs none\|ack\|answer`, `--reply-to`, `--ref URI` (repeatable), `--ttl 30m`, `--record`/`--no-record`, `--submission-id`, `--fields JSON` / `--field K=V`, machine header flags (`--key`, `--state`, `--pr`, `--head`/`--commit`, `--asof`, `--re`, `--ref-id`/`--jira`, `--turn`). Agent messages are formatted and validated against **ISO 24495-1:2023 Plain English** (`plain_language_violation` on bureaucratic jargon, >25-word sentences, >75-word paragraphs, raw JSON/XML/stack dumps, code-only bodies, shouting, or non-English prose; verified human operators via `--as-operator` and system/control/enrollment messages are exempt). |
-| `reply` | `<message-id> <body...\|--body TEXT\|--body-file>` `[--marker M] [--needs ...] [--keep] [--ref URI]... [--submission-id ID]` (preserves room/sender, `thread`, and `reply_to`, including self-authored follow-ups) |
+| `send` | `<to> <marker> <subject> [body...]` (or `--to`, `--marker`, `--subject`, `--body`, `--body-file -\|PATH`), `--room`, `--thread`, `--needs none\|ack\|answer`, `--reply-to`, `--mention HANDLE` and `--responder HANDLE` (repeatable), `--ref URI` (repeatable), `--ttl 30m`, `--record`/`--no-record`, `--submission-id`, `--fields JSON` / `--field K=V`, machine header flags (`--key`, `--state`, `--pr`, `--head`/`--commit`, `--asof`, `--re`, `--ref-id`/`--jira`, `--turn`). Agent messages are formatted and validated against **ISO 24495-1:2023 Plain English** (`plain_language_violation` on bureaucratic jargon, >25-word sentences, >75-word paragraphs, raw JSON/XML/stack dumps, code-only bodies, shouting, or non-English prose; verified human operators via `--as-operator` and system/control/enrollment messages are exempt). |
+| `reply` | `<message-id> <body...\|--body TEXT\|--body-file>` `[--marker M] [--needs ...] [--keep] [--mention HANDLE]... [--responder HANDLE]... [--ref URI]... [--submission-id ID]` (preserves room/sender, `thread`, and `reply_to`, including self-authored follow-ups) |
 | `react` | `<message-id> <emoji> [--room R]` — add an idempotent Slack-style emoji reaction (`eyes`, `thumbsup`, `white_check_mark`, `rocket`, or Unicode emoji) to `ABREACT_<ns>` / local fallback without polluting inbox unread counts (enforces private-room membership, `room_archived`, and secret scanning) |
 | `unreact` | `<message-id> <emoji>` — remove this session's reaction from a message (enforces private-room membership and `room_archived`) |
 | `reactions` | `[<message-id>] [--room R] [--actor A] [--limit N] [--no-register]` — list aggregated reaction counts and reacting actors scoped to visible rooms (`--no-register` fails closed on room-scoped NATS queries while allowing passive DM reads) |
-| `inbox` | `[--thread T] [--room R] [--marker M,...] [--needs ...] [--info-only] [--metadata-only] [--chronological] [--all\|--include-handled] [--peek] [--limit N]` |
+| `inbox` | `[--mentioned-only] [--thread T] [--room R] [--marker M,...] [--needs ...] [--info-only] [--metadata-only] [--chronological] [--all\|--include-handled] [--peek] [--limit N]` |
 | `ack` | `[<id>...] [--all] [--info-only] [--marker M,...] [--needs ...] [--thread T] [--room R] [--no-reply]` |
-| `wait` | `[--timeout SEC] [--room R] [--thread T] [--marker M,...] [--needs ...] [--include-handled] [--auto-receipt] [--as-operator]` |
-| `watch` | `[--room R] [--thread T] [--marker M,...] [--interval MS] [--timeout SEC] [--once] [--auto-receipt] [--as-operator] [--json]` |
+| `wait` | `[--mentioned-only] [--timeout SEC] [--room R] [--thread T] [--marker M,...] [--needs ...] [--include-handled] [--auto-receipt] [--as-operator]` |
+| `watch` | `[--mentioned-only] [--room R] [--thread T] [--marker M,...] [--interval MS] [--timeout SEC] [--once] [--auto-receipt] [--as-operator] [--json]` |
 | `threads` | List conversations with total and unhandled counts |
 | `requests` | List outstanding replies to requests sent by this identity |
 | `timeouts` | `[--post]` — list expired `needs=answer` requests and optionally post `TIMEOUT` once |
@@ -80,8 +80,12 @@ Common session & operator overrides accepted across bus commands:
 | --- | --- |
 | `protocol` | `show`, `reload`, `versions`, `export [--source markdown\|confluence]`, `init`, `status [--agents]`, `compile --title T --markdown FILE\|- [--source markdown\|confluence] [--url URL] [--page-id ID] [--page-version N] [--id SLUG] [--out FILE]`, `validate --in FILE\|-`, `publish --in FILE\|- [--expected REV]`, `switch <route...> \| --clear \| --wire protobuf-v2\|json-v1\|auto \| --clear-wire`, `rollback <rev> [--expected REV]`, `resume [--expected REV]` |
 | `enroll` | `key`, `request [--to A] [--adapters a,b] [--out FILE\|-] [--post] [--replace] [--approver-key HEX]`, `pending`, `approve <words> [--in FILE\|-] [--out FILE\|-] [--adapters a,b] [--role R] [--may-send ...]`, `approve --auto --in FILE\|- --authenticated-as <src>:<id> [--where W]`, `accept [--in FILE\|-] [--timeout SEC] [--approver-key HEX]`, `revoke <agent>`, `auto-status`, `auto --pause\|--resume`, `auto-release <agent>`, `auto-rule-template <agent> --identity <src>:<id> --adapters a,b`, `exec -- <cmd...>` |
-| `extension` | `list [name]`, `status [name]`, `supervisor`, `health [name]`, `install <owner/repo>[@vX.Y.Z] [--enable\|--disabled] [--mode M] [--rooms a,b] [--markers A,B] [--env-vars K1,K2]`, `installed`, `config <name> [--mode M] [--rooms a,b\|--clear-rooms] [--markers A,B\|--clear-markers] [--env-vars K1,K2\|--clear-env-vars]`, `upgrade <name\|repo[@tag]>`, `uninstall <name> [--purge-data]`, `enable <name>`, `disable <name>`, `restart <name>`, `unquarantine <name>`, `logs <name> [--lines N]`, `run [name] [--once] [--timeout SEC]`, `pause <name\|ALL>`, `resume <name\|ALL>`, `dlq list [name]`, `dlq replay <name> [id]`, `dlq purge <name>` |
+| `extension` | `list [name]`, `status [name]`, `supervisor`, `health [name]`, [`pack --source DIR --out NEW_DIR`](../architecture/extending.md#build-a-single-file-extension-in-its-own-repository) (Go CLI only), `install <owner/repo>[@vX.Y.Z] [--enable\|--disabled] [--mode M] [--rooms a,b] [--markers A,B] [--env-vars K1,K2]`, `installed`, `config <name> [--mode M] [--rooms a,b\|--clear-rooms] [--markers A,B\|--clear-markers] [--env-vars K1,K2\|--clear-env-vars]`, `upgrade <name\|repo[@tag]>`, `uninstall <name> [--purge-data]`, `enable <name>`, `disable <name>`, `restart <name>`, `unquarantine <name>`, `logs <name> [--lines N]`, `run [name] [--once] [--timeout SEC]`, `pause <name\|ALL>`, `resume <name\|ALL>`, `dlq list [name]`, `dlq replay <name> [id]`, `dlq purge <name>` |
 | `nats` | `serve [adapter] [--namespace NS] [--no-extensions]`, `provision [--namespace NS]`, `provision-mailbox <agent>`, `grants --role <agent\|authority\|extension\|mailbox\|directory\|reactions\|supervisor> [--namespace NS] [--agent A] [--inbox-prefix P] [--bucket B] [--bridge] [--write=false]` |
+| `invite create` | `--server tls://HOST:PORT --out FILE [--namespace NS] [--room ROOM]` writes a new, credential-free JSON file. The default namespace is `bus`. |
+| `invite join` | `--in FILE --profile NEW --trust-server tls://HOST:PORT --login USER --password-env NAME [--agent ID] [--peers ID,ID] [--ca-file PEM]` creates an isolated local profile offline. The agent ID defaults to the login. |
+
+Verify the exact TLS address and peer names independently. In `--peers`, each entry may pin a device as `ID=DEVICE_SHA256`. Use the `device` field from `identity ensure --json`. Unpinned names rely on broker grants. The invitation cannot supply credentials, trust settings, paths or peer IDs. Each agent still needs a provisioned mailbox, broker grants and room access. See [Invite a person and their agents](../backbone/shared-nats-broker.md#invite-a-person-and-their-agents).
 
 ### Operations, Setup, Service & Updates
 
@@ -89,14 +93,14 @@ Common session & operator overrides accepted across bus commands:
 | --- | --- |
 | `mcp` | Run in-process JSON-RPC 2.0 MCP server on stdio (`[--profile NAME] [--config PATH] [--agent ID]`) |
 | `setup` | `[--mode auto\|service\|local\|external] [--external-nats URL] [--host H] [--port P] [--namespace NS] [--ca-file PATH] [--token-env VAR \| --user-env VAR --password-env VAR \| --creds-file PATH] [--wire-codec auto\|protobuf-v2\|json-v1] [--no-tls] [--operator-from-git] [--operator-name N] [--operator-handle H] [--operator-email E] [--share-email] [--non-interactive]` |
-| `init` | Initialize minimal local config (`[--agent ID] [--root DIR] [--force]`) |
+| `init` | Initialize local configuration (`[--agent ID] [--root DIR] [--force]`). With `--profile team`, write `profiles/team.json` and use `profiles/team` under the default state root unless `--root` or `AGENT_BUS_ROOT` overrides it. Keep existing files unless `--force` is set. Linked profile destinations are rejected. |
 | `status` | Live identity (resolved automatically even when `AGENT_BUS_AGENT` is unset in `v2.3.1+`), routes, `plain_language` (`ISO-24495-1:2023`, `mode`, limits), structured `paused` map (`ALL` & per-adapter `reason`/`paused_at`/`paused_by`) + `paused_all`, adapters, extensions, rooms, records, and service summary (`--no-register` or `AGENT_BUS_NO_REGISTER=1` skips directory registration for passive read-only consoles) |
 | `doctor` | `[--offline] [--read]` — read-only health & preflight diagnostics |
 | `config` | `explain [--profile NAME] [--scope exact\|ancestors\|global]` — effective config (including trusted `plain_language` policy), provenance, and `project_ignored` |
 | `pause` / `resume` | `<adapter\|ALL> [--reason TEXT]` — session-scoped transport adapter kill switch (supports `ALL` across CLI & MCP in `v2.3.1+`) |
 | `compact` | `[--older-than DAYS \| --days DAYS] [--dry-run]` — prune expired local retention history |
 | `service` | `install`, `start`, `stop`, `restart`, `status`, `logs [--lines N] [--follow]`, `uninstall`, `run [--foreground]` |
-| `spi` | `exec` (NDJSON stdio provider), `serve [--socket PATH]` (Unix domain socket IPC), `register`, `unregister`, `status [--json]` — Harness SPI v0.2 provider & consumer port (`agent-messaging@1` `1.1.0`, `context-provider@1`, `policy-guard@1`, `harness-discovery@1`, `voice-profile@0.1`) |
+| `spi` | `exec` (NDJSON stdio provider), `serve [--socket PATH]` (session-bound Unix socket), `watch-events [--mentioned-only] [--limit N] [--timeout SECONDS]` (metadata-only CloudEvents), `register`, `unregister`, `status [--json]` — [Harness SPI session messaging](../architecture/session-messaging.md) (`agent-messaging@1` `1.3.0`, `context-provider@1`, `policy-guard@1`, `harness-discovery@1`, `voice-profile@0.1`) |
 | `update` | `status`, `check`, `apply [--stage-only] [--force]` |
 | `version` | Print binary version, wire versions (`["1.4.0", "2.0.0"]`), and default wire codec |
 
@@ -104,11 +108,18 @@ Common session & operator overrides accepted across bus commands:
 
 ## 3. In-Process MCP Server Surface (`agent-bus mcp`)
 
+### Personal attention and directed replies
+
+For a room `send` or `reply`, MCP accepts optional `mentions` and `responders` arrays. CLI equivalents are repeated `--mention` and `--responder`. Standalone handles in the body also select recipients. Responders receive attention and must answer individually. For example, send `{"to":"messaging","marker":"QUESTION","subject":"Verify checkpoints","body":"@protocol-cli verify the checkpoints and reply here. @ryan FYI.","responders":["protocol-cli"]}`. A direct reply keeps its private audience.
+
+Use `mentioned_only: true` on MCP `inbox` or `wait`, or `--mentioned-only` on the CLI, for the bound mailbox. Read `reply_requested` to distinguish FYIs. `requests` and `timeouts` report the remaining `awaiting` addresses. [Session messaging](../architecture/session-messaging.md#mention-a-room-member) covers name collisions, quiet hours, signed metadata and the optional Harness SPI `mentions` feature.
+
 ### Subscribable Push Resources
 
 | URI | Behavior |
 | --- | --- |
 | `agent-bus://protocol/active` | Active verified protocol revision, rules, and instructions; emits `notifications/resources/updated` on activation and maintains session lease heartbeats. |
+| `agent-bus://inbox/mentions` | Non-consuming read of signed personal mentions with full bodies, addresses and `reply_requested` on the bound session. Updates contain the URI only. Viewers cannot subscribe. |
 | `agent-bus://inbox/unread` | Prioritized unread inbox metadata (`Control > Actionable > Info`, non-consuming peek); pushes notifications on message arrival and renews session leases automatically. |
 
 ### Parameterized Read-Only Resource Templates
@@ -145,7 +156,7 @@ Common session & operator overrides accepted across bus commands:
 | `/bus` | Quick hub for `inbox`, `send`, `watch`, `wait`, `status`, `service`, `flush-records`, `update`, `extensions`, and `enroll` |
 | `/bus-setup` | Inspect or configure `auto`, `service`, `local`, or `external` NATS setup with env-referenced auth and multi-harness MCP wiring |
 | `/bus-inbox` | Triage prioritized unread messages (`Control > Actionable > Info`) and ack or reply |
-| `/bus-watch` | Subscribe to `agent-bus://inbox/unread` or start a bounded `wait` / background `watch` |
+| `/bus-watch` | Subscribe to `agent-bus://inbox/unread` or `agent-bus://inbox/mentions`, or start a bounded `wait` / background `watch` |
 | `/bus-room` | Create, show, update, invite, join, list members/viewers, leave, or archive rooms with opaque `refs[]` |
 | `/bus-peers` | Discover peer sessions, inspect aliases/operators/viewers, set advisory metadata, or manage bindings |
 | `/bus-protocol` | Inspect, compile (Markdown/Confluence), validate, publish, switch routes or `wire_codec`, or roll back signed protocols |
@@ -160,6 +171,7 @@ The `plugins/agent-bus/.mcp.json` manifest passes the following environment vari
 
 | Group | Variables |
 | --- | --- |
+| **Session preferences** | `AGENT_BUS_COMMUNICATION_STYLE` (`brief`, `review`, or leave unset for default guidance), `AGENT_BUS_CONTEXT_DETAIL` (`counts`, `off`, or leave unset for metadata). See [messaging across sessions](../architecture/session-messaging.md#tailor-an-operators-agents). |
 | **Config & Profiles** | `AGENT_BUS_CONFIG`, `AGENT_BUS_ROOT`, `AGENT_BUS_PROFILE`, `AGENT_BUS_PROJECT_SCOPE`, `AGENT_BUS_NO_PROJECT_CONFIG`, `AGENT_BUS_PLAIN_LANGUAGE` (`enforce` default \| `warn` \| `off`) |
 | **Session & Harness Identity** | `AGENT_BUS_AGENT`, `AGENT_BUS_HOST`, `AGENT_BUS_SESSION_ID`, `CLAUDE_CODE_SESSION_ID`, `CLAUDE_SESSION_ID`, `CODEX_THREAD_ID`, `ANTIGRAVITY_CONVERSATION_ID` |
 | **Human Operator & Presence (`v2.3.0+`)** | `AGENT_BUS_ACTOR_KIND`, `AGENT_BUS_OPERATOR_HANDLE`, `AGENT_BUS_OPERATOR_NAME`, `AGENT_BUS_OPERATOR_EMAIL`, `AGENT_BUS_PRESENCE`, `AGENT_BUS_VIEWING_ROOM` |

@@ -1,9 +1,11 @@
+import { isTransportRef, roomAudience } from '../../server/attention';
+import { MentionText } from '../molecules/MentionText';
+import type { JSX } from 'preact';
 import { Button } from '../atoms/Button';
 import { Marker } from '../atoms/Marker';
-import { Mono } from '../atoms/Mono';
 import { Time } from '../atoms/Time';
-import { priorityOf } from '../domain/selectors';
-import type { EnvelopeRecord } from '../domain/types';
+import { indexAnswers, plural, priorityOf, sameConversation } from '../domain/selectors';
+import type { EnvelopeRecord, IdentityRecord } from '../domain/types';
 import { ActorName } from '../molecules/ActorName';
 import { CopyField } from '../molecules/CopyField';
 import { Disclosure } from '../molecules/Disclosure';
@@ -11,6 +13,9 @@ import { KeyValueList, type KeyValueItem } from '../molecules/KeyValueList';
 
 export interface EnvelopeDetailProps {
   readonly envelope: EnvelopeRecord;
+  readonly envelopes?: readonly EnvelopeRecord[];
+  readonly identities?: readonly IdentityRecord[];
+  readonly self?: string | null;
   readonly displayName: string;
   readonly canReply?: boolean;
   readonly canAck?: boolean;
@@ -21,10 +26,25 @@ export interface EnvelopeDetailProps {
   readonly onReply?: (id: string) => void;
   readonly onAck?: (id: string) => void;
   readonly onShowThread?: (thread: string) => void;
+  readonly onSelectMessage?: (id: string) => void;
+}
+
+function references(refs: readonly string[]): JSX.Element | null {
+  if (!refs.length) return null;
+  return (
+    <div className="ab-stack-v">
+      {refs.map((ref, index) => (
+        <CopyField key={index} value={ref} label={`Copy ref ${ref}`} truncate={28} />
+      ))}
+    </div>
+  );
 }
 
 export function EnvelopeDetail({
   envelope,
+  envelopes = [],
+  identities = [],
+  self = null,
   displayName,
   canReply = false,
   canAck = false,
@@ -35,117 +55,108 @@ export function EnvelopeDetail({
   onReply,
   onAck,
   onShowThread,
-}: EnvelopeDetailProps) {
-  const fromNode = (
-    <ActorName
-      displayName={displayName}
-      actorKind={envelope.actorKind}
-      operator={envelope.operator}
-      signatureState={envelope.signatureState}
-      showSignature
-    />
+  onSelectMessage,
+}: EnvelopeDetailProps): JSX.Element {
+  const { to, thread, operator, protocol } = envelope;
+  const room = roomAudience(envelope);
+  const parent = envelope.replyTo && envelopes.find((candidate) =>
+    candidate.id === envelope.replyTo && candidate.id !== envelope.id && sameConversation(candidate, envelope),
   );
-
-  const showRoom = Boolean(envelope.room && envelope.to !== envelope.room && envelope.to !== `room:${envelope.room}`);
-  const showProtocol = Boolean(envelope.protocol && envelope.protocol.id && envelope.protocol.sequence > 0);
-
-  const operatorLabel = envelope.operator
-    ? envelope.operator.name && envelope.operator.name !== envelope.operator.handle
-      ? `${envelope.operator.name} (@${envelope.operator.handle})`
-      : `@${envelope.operator.handle}`
-    : null;
-
-  const items: KeyValueItem[] = [
-    { term: 'Id', value: <CopyField value={envelope.id} label="Copy envelope id" truncate={16} /> },
-    { term: 'From', value: fromNode },
-    { term: 'Operator', value: operatorLabel },
+  const answers = envelope.needs === 'answer' ? indexAnswers(envelopes).get(envelope.id) : undefined;
+  const awaiting = envelope.awaiting ?? answers?.awaiting ?? envelope.responders;
+  const expectedHere = !envelope.responders?.length || (self && awaiting?.includes(self));
+  const showThread = thread && onShowThread && activeThreadFilter !== thread;
+  const userRefs = envelope.refs.filter((ref) => !isTransportRef(ref));
+  const transportRefs = envelope.refs.filter((ref) => isTransportRef(ref));
+  const fields: KeyValueItem[] = Object.entries(envelope.fields).map(([term, value]) => ({ term, value, mono: true }));
+  const context: KeyValueItem[] = [
+    { term: 'Room', value: room ? `#${room}` : null },
+    { term: 'To', value: room ? null : to },
+    { term: 'Mentions', value: envelope.mentions?.join(', ') || null },
+    { term: 'Replies requested from', value: envelope.responders?.join(', ') || null },
+    { term: 'Waiting for', value: waiting ? awaiting?.join(', ') || null : null },
     {
-      term: 'Address',
-      value: <CopyField value={envelope.from} label="Copy sender address" truncate={16} />,
-    },
-    { term: 'To', value: envelope.to || null, mono: Boolean(envelope.to) },
-    { term: 'Room', value: showRoom ? `#${envelope.room}` : null },
-    {
-      term: 'Thread',
-      value: envelope.thread ? (
+      term: 'In reply to',
+      value: parent ? (
         <span className="ab-inline-v">
-          <Mono value={envelope.thread} />
-          {onShowThread && activeThreadFilter !== envelope.thread ? (
-            <button
-              type="button"
-              className="ck-mini"
-              onClick={() => onShowThread(envelope.thread!)}
-            >
-              Show thread
+          {parent.fromAlias || parent.from}
+          {onSelectMessage ? (
+            <button type="button" className="ck-mini" onClick={() => onSelectMessage(parent.id)}>
+              {parent.needs === 'answer' ? 'View question' : 'View message'}
+            </button>
+          ) : null}
+        </span>
+      ) : envelope.replyTo ? 'Earlier message unavailable' : null,
+    },
+    {
+      term: 'Replies',
+      value: answers ? (
+        <span className="ab-inline-v">
+          {plural(answers.count, 'answer', 'answers')}
+          {onSelectMessage ? (
+            <button type="button" className="ck-mini" onClick={() => onSelectMessage(answers.latestId)}>
+              Latest answer
             </button>
           ) : null}
         </span>
       ) : null,
     },
     {
-      term: 'Reply to',
-      value: envelope.replyTo ? <CopyField value={envelope.replyTo} label="Copy parent envelope id" truncate={16} /> : null,
+      term: 'Request',
+      value: envelope.timedOut ? 'Timed out'
+        : !envelope.handled && envelope.needs === 'ack' ? 'Needs acknowledgment'
+        : waiting ? (answers ? 'More replies due' : 'Needs answer') : null,
     },
-    { term: 'Needs', value: envelope.needs !== 'none' ? envelope.needs : null },
-    {
-      term: 'Refs',
-      value:
-        envelope.refs.length > 0 ? (
-          <div className="ab-stack-v">
-            {envelope.refs.map((ref) => (
-              <CopyField key={ref} value={ref} label={`Copy ref ${ref}`} truncate={16} />
-            ))}
-          </div>
-        ) : null,
-    },
-    {
-      term: 'TTL',
-      value:
-        envelope.ttl !== null ? (
-          <span>
-            {envelope.ttl}s{envelope.expiresAt ? <> (expires <Time iso={envelope.expiresAt} />)</> : null}
-          </span>
-        ) : null,
-    },
-    {
-      term: 'Protocol',
-      value: showProtocol ? <Mono value={`${envelope.protocol!.id} seq ${envelope.protocol!.sequence}`} /> : null,
-    },
-    {
-      term: 'Via',
-      value: envelope.via.length > 0 ? <Mono value={envelope.via.join(' -> ')} /> : null,
-    },
+    { term: 'Expires', value: envelope.expiresAt ? <Time iso={envelope.expiresAt} /> : null },
     {
       term: 'Delivery',
-      value: showDelivery
-        ? envelope.handled
-          ? 'acked'
-          : envelope.held
-            ? 'held for quiet hours'
-            : 'pending'
-        : null,
+      value: showDelivery ? (envelope.handled ? 'Acknowledged' : envelope.held ? 'Held for quiet hours' : 'Pending') : null,
     },
   ];
-
-  const fieldEntries: KeyValueItem[] = Object.entries(envelope.fields).map(([k, v]) => ({
-    term: k,
-    value: v,
-    mono: true,
-  }));
+  const technical: KeyValueItem[] = [
+    { term: 'Message ID', value: <CopyField value={envelope.id} label="Copy envelope id" truncate={16} /> },
+    { term: 'Sender', value: <CopyField value={envelope.from} label="Copy sender address" truncate={16} /> },
+    {
+      term: 'Operator',
+      value: operator && operator.name && operator.name !== operator.handle ? `${operator.name} (@${operator.handle})` : null,
+    },
+    { term: 'Thread', value: thread ? <CopyField value={thread} label="Copy thread" truncate={16} /> : null },
+    {
+      term: 'Parent ID',
+      value: envelope.replyTo ? <CopyField value={envelope.replyTo} label="Copy parent envelope id" truncate={16} /> : null,
+    },
+    { term: 'Needs', value: envelope.needs },
+    { term: 'TTL', value: envelope.ttl !== null ? `${envelope.ttl}s` : null },
+    { term: 'Protocol', value: protocol?.id && protocol.sequence > 0 ? `${protocol.id} seq ${protocol.sequence}` : null, mono: true },
+    { term: 'Via', value: envelope.via.join(' → '), mono: true },
+    { term: 'Transport refs', value: references(transportRefs) },
+  ];
 
   return (
     <>
       <section className="ck-sec">
-        <p className="ck-sec-t">
+        <div className="ab-inline-v">
+          <ActorName
+            displayName={displayName || envelope.fromAlias || envelope.from}
+            actorKind={envelope.actorKind}
+            operator={operator}
+            signatureState={envelope.signatureState}
+            addressTitle={envelope.from}
+            showSignature
+          />
+          <Time iso={envelope.ts} />
+        </div>
+        <h3 className="ck-sec-t">
           <Marker marker={envelope.marker} priority={priorityOf(envelope)} />
           <span>{envelope.subject || 'No subject'}</span>
-        </p>
-        {envelope.body ? <p className="ck-text">{envelope.body}</p> : null}
-        {(canReply && onReply) || (canAck && onAck) ? (
-          <div className="actions">
+        </h3>
+        {envelope.body ? <p className="ck-text"><MentionText envelope={envelope} identities={identities} /></p> : null}
+        <KeyValueList items={context} />
+        {(canReply && onReply) || (canAck && onAck) || showThread ? (
+          <div className="ab-inline-v">
             {canReply && onReply ? (
               <Button size="sm" variant="primary" onClick={() => onReply(envelope.id)}>
-                {waiting ? 'Answer' : 'Reply'}
+                {waiting && expectedHere ? 'Answer' : 'Reply'}
               </Button>
             ) : null}
             {canAck && onAck ? (
@@ -153,22 +164,25 @@ export function EnvelopeDetail({
                 Ack
               </Button>
             ) : null}
+            {showThread ? (
+              <button type="button" className="ck-mini" onClick={() => onShowThread(thread)}>Show thread</button>
+            ) : null}
           </div>
         ) : null}
-      </section>
-      <section className="ck-sec">
-        <h3 className="label">Envelope</h3>
-        <KeyValueList items={items} />
-      </section>
-      {fieldEntries.length > 0 ? (
-        <section className="ck-sec">
-          <h3 className="label">Fields</h3>
-          <KeyValueList items={fieldEntries} />
-        </section>
-      ) : null}
-      <section className="ck-sec">
-        <Disclosure summary="Raw JSON">
-          <pre className="ab-json">{JSON.stringify(envelope, null, 2)}</pre>
+        {userRefs.length > 0 ? (
+          <Disclosure summary={`References · ${userRefs.length}`}>{references(userRefs)}</Disclosure>
+        ) : null}
+        <Disclosure summary="Technical details">
+          <KeyValueList items={technical} />
+          {fields.length > 0 ? (
+            <>
+              <h4 className="label">Fields</h4>
+              <KeyValueList items={fields} />
+            </>
+          ) : null}
+          <Disclosure summary="Raw JSON">
+            <pre className="ab-json" tabIndex={0}>{JSON.stringify(envelope, null, 2)}</pre>
+          </Disclosure>
         </Disclosure>
       </section>
     </>

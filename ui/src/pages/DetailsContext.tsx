@@ -1,8 +1,10 @@
+import { roomAudience } from '../../server/attention';
 import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
 import {
   buildActorDisplayMap,
   canOperatorAck,
+  indexAnswers,
   isOwnMailboxEnvelope,
   resolveActors,
   waitsForAnswer,
@@ -28,7 +30,8 @@ import {
   routeSignal,
   runOperatorAction,
   selectItem,
-  setQueryParam,
+  navigate,
+  detailsOpenSignal,
   snapshotSignal,
 } from '../state/store';
 import { APPROVE_TEMPLATE } from './EnrollmentPage';
@@ -68,6 +71,9 @@ function roomContext(snap: UiSnapshot, name: string): ComponentChildren {
         <h3 className="ck-sec-t">#{room.name}</h3>
       </section>
       <RoomDetail
+        key={room.name}
+        envelopes={snap.envelopes}
+        onSelectMessage={(id) => selectItem({ kind: 'env', id })}
         room={room}
         identities={snap.identities}
         mode={mode}
@@ -110,28 +116,37 @@ export function DetailsContext() {
     if (!env) return <Hint title="Envelope" text="This envelope is no longer in the snapshot." />;
     const sender = snap.identities.find((i) => i.address === env.from);
     const display = sender ? labelFor(sender, snap.identities) : env.fromAlias;
-    const room = env.room ? snap.rooms.find((r) => r.name === env.room) : null;
+    const audience = roomAudience(env);
+    const room = audience ? snap.rooms.find((r) => r.name === audience) : null;
     return (
       <section className="ab-sec-group">
         <div className="ck-sec">
           <Back label={route.trace.kind === 'room' ? 'Room details' : 'Back'} />
         </div>
         <EnvelopeDetail
+          key={env.id}
+          envelopes={snap.envelopes}
+          onSelectMessage={(id) => selectItem({ kind: 'env', id })}
           envelope={env}
+          self={self}
+          identities={snap.identities}
           displayName={display}
           canReply={mode === 'operator' && (room?.state ?? 'open') === 'open'}
           canAck={mode === 'operator' && canOperatorAck(env, operator, self)}
           ackBusy={isBusy('ack', env.id)}
-          waiting={waitsForAnswer(env, new Set(snap.openRequestIds))}
+          waiting={waitsForAnswer(env, new Set(snap.openRequestIds), indexAnswers(snap.envelopes))}
           showDelivery={isOwnMailboxEnvelope(env, mode, self, operator)}
           activeThreadFilter={route.params['thread'] ?? null}
           onReply={(id) => {
+            if (route.tab !== 'rooms') navigateTrace(audience ? { kind: 'room', name: audience } : { kind: 'inbox' });
             replyTargetIdSignal.value = id;
-            if (route.tab !== 'rooms') navigateTrace(env.room ? { kind: 'room', name: env.room } : { kind: 'inbox' });
             document.getElementById('c-body')?.focus();
           }}
           onAck={(id) => void runOperatorAction('ack', { id }, { success: 'Acknowledged.', failure: 'Could not acknowledge' })}
-          onShowThread={(thread) => setQueryParam('thread', thread)}
+          onShowThread={(thread) => {
+            navigate({ selection: null, params: { thread } });
+            if (window.matchMedia?.('(max-width: 1179px)').matches) detailsOpenSignal.value = false;
+          }}
         />
       </section>
     );

@@ -6,11 +6,13 @@ import (
 	"time"
 
 	"github.com/ryanhelms/agent-bus/internal/adapters"
+	"github.com/ryanhelms/agent-bus/internal/envelope"
 	buserr "github.com/ryanhelms/agent-bus/internal/errors"
 )
 
 // FactoryDeps supplies optional host/environment dependencies when instantiating extensions from config.
 type FactoryDeps struct {
+	VerifyEnvelope func(*envelope.Envelope) bool
 	Agent          string
 	Admins         []string
 	Env            map[string]string
@@ -40,6 +42,14 @@ func CreateExtension(name string, cfg map[string]any, deps FactoryDeps) (Extensi
 		extType = name
 	}
 	mode := strVal(cfg["mode"])
+	var projection EventProjection
+	if raw, exists := cfg["projection"]; exists {
+		value, ok := raw.(string)
+		if !ok || extType != "subprocess" || EventProjection(value) != ProjectionMetrics || mode != ModeTap {
+			return nil, buserr.New("bad_config", "extension projection must be metrics and requires a subprocess tap")
+		}
+		projection = ProjectionMetrics
+	}
 	rooms := strSliceVal(cfg["rooms"])
 	markers := strSliceVal(cfg["markers"])
 	enabledPtr := optBoolVal(cfg, "enabled")
@@ -50,16 +60,17 @@ func CreateExtension(name string, cfg map[string]any, deps FactoryDeps) (Extensi
 			mode = ModeTap
 		}
 		return NewWiretapExtension(WiretapOptions{
-			Name:         name,
-			Mode:         mode,
-			Path:         strVal(cfg["path"]),
-			Format:       strVal(cfg["format"]),
-			OnRecord:     deps.OnTapRecord,
-			IncludeKinds: strSliceVal(cfg["include_kinds"]),
-			MaxEvents:    intVal(cfg["max_events"]),
-			Rooms:        rooms,
-			Markers:      markers,
-			Enabled:      enabledPtr,
+			Name:           name,
+			Mode:           mode,
+			Path:           strVal(cfg["path"]),
+			Format:         strVal(cfg["format"]),
+			OnRecord:       deps.OnTapRecord,
+			VerifyEnvelope: deps.VerifyEnvelope,
+			IncludeKinds:   strSliceVal(cfg["include_kinds"]),
+			MaxEvents:      intVal(cfg["max_events"]),
+			Rooms:          rooms,
+			Markers:        markers,
+			Enabled:        enabledPtr,
 		})
 	case "slack":
 		if mode == "" {
@@ -133,6 +144,7 @@ func CreateExtension(name string, cfg map[string]any, deps FactoryDeps) (Extensi
 		return NewSubprocessExtension(SubprocessOptions{
 			Name:              name,
 			Mode:              mode,
+			Projection:        projection,
 			Command:           strVal(cfg["command"]),
 			Args:              strSliceVal(cfg["args"]),
 			Cwd:               strVal(cfg["cwd"]),

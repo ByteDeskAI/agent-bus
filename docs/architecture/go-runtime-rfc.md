@@ -1,18 +1,18 @@
 ---
 type: Architecture
 title: Go v2 Runtime Architecture
-description: Single-binary Go v2.3 module boundaries, pure-Go crypto and TLS, typed Protobuf v2 wire framing, thin multi-harness plugin layout, and CI verification gates.
+description: Single-binary Go module boundaries, pure-Go crypto and TLS, typed Protobuf v2 wire framing, thin multi-harness plugin layout, and CI verification gates.
 status: stable
 tags: [architecture, go, runtime, crypto, protobuf, mcp, plugin, supervisor, v2.5]
 generated:
   by: process:codex
-  at: "2026-12-12T16:21:45Z"
-stale_after: "2027-06-12T16:21:45Z"
+  at: "2026-12-12T17:56:00Z"
+stale_after: "2027-06-13T17:56:00Z"
 ---
 
-# Agent Bus Go v2 Runtime Architecture (`v2.9.0`)
+# Agent Bus Go v2 Runtime Architecture (`v2.10.0`)
 
-`agent-bus` ships as a **single static Go binary** (`github.com/ryanhelms/agent-bus`) paired with a thin, text-only multi-harness plugin under `plugins/agent-bus/` and a default polyglot OCI container image (`Go + Node 24 + Python 3`, non-root `65532:65532`). It maintains 100% cryptographic and wire interoperability with Node v1.4.0 (`wire_version: "1.4.0"`) while adding typed Protobuf v2 wire framing (`wire_versions: ["1.4.0", "2.0.0"]`), embedded NATS JetStream with pure-Go TLS, in-process MCP (`85` tools + `2` subscribable resources + `4` resource templates), durable Slack-style emoji reactions (`ABREACT_<ns>` KV + local fallback), a live language-agnostic `ExtensionSupervisor` backed by 6 JetStream buckets (`ABEXT_REGISTRY/BLOBS/STATE/LEASES/CHECKPOINT/DLQ_<ns>`) and Control Bus RPCs, signed binary auto-updates, and Ed25519-authenticated human operator attribution (`v2.3.0`).
+`agent-bus` ships as a **single static Go binary** (`github.com/ryanhelms/agent-bus`) paired with a thin, text-only multi-harness plugin under `plugins/agent-bus/` and a default polyglot OCI container image (`Go + Node 24 + Python 3`, non-root `65532:65532`). It maintains 100% cryptographic and wire interoperability with Node v1.4.0 (`wire_version: "1.4.0"`) while adding typed Protobuf v2 wire framing (`wire_versions: ["1.4.0", "2.0.0"]`), embedded NATS JetStream with pure-Go TLS, in-process MCP (`85` tools + `3` subscribable resources + `4` resource templates), durable Slack-style emoji reactions (`ABREACT_<ns>` KV + local fallback), a live language-agnostic `ExtensionSupervisor` backed by 6 JetStream buckets (`ABEXT_REGISTRY/BLOBS/STATE/LEASES/CHECKPOINT/DLQ_<ns>`) and Control Bus RPCs, signed binary auto-updates, and Ed25519-authenticated human operator attribution (`v2.3.0`).
 
 ## 1. Core Architectural Invariants
 
@@ -23,17 +23,23 @@ stale_after: "2027-06-12T16:21:45Z"
 5. **Pure-Go cryptography & TLS:** Zero runtime dependencies on `node`, `bash`, or `openssl` inside the binary. Ed25519, X25519 (`crypto/ecdh`), HKDF-SHA256 (`crypto/hkdf`), AES-256-GCM (`crypto/cipher`), X.509/TLS (`crypto/x509`, ECDSA P-256), and NKeys Curve (`xkv1` / XSalsa20-Poly1305) execute natively in Go.
 6. **Canonical JSON parity:** `internal/canonical` serializes deterministic JSON with HTML escaping disabled (`<`, `>`, `&` preserved literally to match ECMAScript `JSON.stringify`), sorted keys, compact framing, and strict rejection of unsafe keys (`__proto__`, `constructor`, `prototype`).
 
+### Room audience and reply correlation
+
+A post goes to the room only when `to` equals `room`. A direct reply stays bound to its mailbox, even when it carries room context or a mailbox shares a name with another room. The wiretap verifies post signatures for the console. Direct posts with room context never select a shared Slack channel.
+
+The signed `urn:agent-bus:attention:v1?` reference carries up to 12 verified member addresses and a subset of expected responders. It changes neither membership nor command authority. The outbox retains the selected recipients across retries. The router reconciles each expected address with authenticated answers on the original message and thread. A single pending set drives inbox triage, requests and deadlines.
+
 ## 2. Go Module & Package Layout (`github.com/ryanhelms/agent-bus`)
 
 | Package | Architectural Role | Responsibility |
 | --- | --- | --- |
 | `cmd/agent-bus` | Entrypoint | Wires `cli.Run` with `service`, `setup`, and `updater` handlers and returns POSIX exit codes (`0`/`1`/`2`/`3`/`4`). |
-| `internal/version` | Release Metadata | `Version` (`2.9.0`), `WireVersion` (`1.4.0`), `WireVersions` (`["1.4.0", "2.0.0"]`), `DefaultWireCodec` (`auto`), `SenderTag`, and `--version --json` descriptor. |
+| `internal/version` | Release Metadata | `Version` (`2.10.0`), `WireVersion` (`1.4.0`), `WireVersions` (`["1.4.0", "2.0.0"]`), `DefaultWireCodec` (`auto`), `SenderTag`, and `--version --json` descriptor. |
 | `internal/errors` | Error Taxonomy | Canonical `BusError` catalog (`category`, `retryable`, `cliExit`, `mcpCode`) aligned with `lib/errors.mjs`. |
 | `internal/canonical` | Canonicalizer | Deterministic canonical JSON bytes, `DecodeRaw`, `DropUnsafeKeys`, `DeepMerge`. |
 | `internal/crypto` | Crypto Primitives | Ed25519 domain signatures, X25519+HKDF-SHA256+AES-256-GCM grant seal/open, 8-word fingerprints, NKeys Curve `xkv1`. |
 | `internal/secrets` | Guard & Scrubber | 16 RE2-safe secret patterns, 2,048-entry LRU process secret registry, `Scan`, `ScanFields`, `ScrubText`, `RedactDeep`. |
-| `internal/spi` | Harness SPI v0.2 Port | Strictly typed Go generics/interfaces for `agent-messaging@1` (`1.1.0`), `harness-discovery@1`, `voice-profile@0.1`, `context-provider@1`, `policy-guard@1`, and `dlp-sanitizer@0.1` over Unix IPC, exec, state, and static transports. |
+| `internal/spi` | [Harness SPI v0.2 port](session-messaging.md) | Strictly typed Go generics/interfaces for `agent-messaging@1` (`1.3.0`), `harness-discovery@1`, `voice-profile@0.1`, `context-provider@1`, `policy-guard@1`, and `dlp-sanitizer@0.1` over Unix IPC, exec, state, and static transports. |
 | `internal/plainenglish` | Plain English Guard & Formatter | Consults `voice-profile@0.1` SPI first (`ResolveGuidance`, `ResolvePolicy`, `CheckWithSPI`) with fail-open ISO 24495-1:2023 Plain English fallback. |
 | `internal/markers` | Marker Taxonomy | Default markers, gate/urgent/receipt/record marker sets, and inbox prioritization categories (`Control > Actionable > Info`). |
 | `internal/envelope` | Envelope Domain | Envelope schema, `CreateEnvelope`, `Validate`, `ValidateRefs`, `DefaultThread`, machine-line header parser, person interjection parser. |
@@ -56,12 +62,12 @@ stale_after: "2027-06-12T16:21:45Z"
 | `internal/service` | Service & Setup Facade | Embedded `nats-server/v2` + Authority + `ExtensionHost`, `kardianos/service` + detached daemon fallback with preserved fallback ports, Linux zombie PID detection, profile CA/auth isolation (`WriteTrustedProfile`), idempotent `setup`. |
 | `internal/updater` | Signed Auto-Update | GitHub Releases manifest/checksum/Ed25519 verifier, ETag caching, CI/container auto-disable, preflight `--version --json`, graceful drain, atomic swap, 15s health check + rollback. |
 | `internal/reactions` | Reaction Strategy | Durable, idempotent Slack-style emoji reactions (`ReactionStore` Strategy: `NatsReactionStore` on `ABREACT_<ns>` with JetStream KV CAS + `FileReactionStore` + `MemoryReactionStore`), bidirectional shortcode/Unicode normalization, and zero inbox pollution. |
-| `internal/mcp` | In-Process MCP Server | JSON-RPC 2.0 stdio server exposing 85 tools (`tools.go`, `tools_ops.go`), 2 subscribable push resources, 4 parameterized URI templates (`resources.go`), and native threading/reaction norms in `initialize.instructions`. |
+| `internal/mcp` | In-Process MCP Server | JSON-RPC 2.0 stdio server exposing 85 tools (`tools.go`, `tools_ops.go`), 3 subscribable push resources, 4 parameterized URI templates (`resources.go`), and native threading/reaction norms in `initialize.instructions`. |
 | `internal/cli` | CLI Command Registry | Declarative GNU flag parser (`parse.go`), secret-scrubbed JSON/human output, and all subcommands (`commands_*.go`). |
 
 ## 3. Thin Text-Only Marketplace Plugin (`plugins/agent-bus/`)
 
-The shipped v2 plugin lives at `plugins/agent-bus/` (while legacy Node v1.4.0 compatibility files stay at the repo root and are hashed by `scripts/build-mcp-manifest.mjs --check`):
+The shipped v2 plugin lives at `plugins/agent-bus/` (while legacy Node compatibility files stay at the repo root and are hashed by `scripts/build-mcp-manifest.mjs --check`):
 
 - **Zero binaries in git:** Contains exclusively auditable manifests (`.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.antigravity-plugin/plugin.json`, `plugin.json`, `.mcp.json`, `mcp_config.json`, `hooks.json`, `hooks/claude.json`, `hooks/codex.json`), skill instructions (`skills/agent-bus/SKILL.md`), 9 slash commands (`commands/bus*.md`), and thin Node launcher/hook scripts (`scripts/mcp-launch.mjs`, `scripts/bootstrap.mjs`, `scripts/locate-binary.mjs`, `scripts/detect-state.mjs`, `hooks/session-start.mjs`, `hooks/pre-compact.mjs`).
 - **Trusted binary resolution & non-blocking MCP launch:** `locate-binary.mjs` resolves `agent-bus` strictly from trusted user/system paths (never workspace `.`), verifies semver and wire compatibility via `agent-bus --version --json`, and `mcp-launch.mjs` skips network `status` queries when already ready (`skipStatusQuery: true`) so MCP `initialize` and `tools/list` answer immediately without blocking harness startup on remote WAN NATS RTTs.
@@ -78,6 +84,28 @@ Every pull request and push to `main` passes these automated checks (`.github/wo
 4. **Full Node + Go race test suites against live `nats-server`:** `AGENT_BUS_NATS_SERVER=$(which nats-server) npm test` and `AGENT_BUS_NATS_SERVER=$(which nats-server) go test -race -count=1 ./...`.
 5. **Strict multi-plugin validation:** `claude plugin validate --strict` on both the staged legacy root output (`vendor.json`) and `plugins/agent-bus`.
 6. **Documentation & rulebook CI gates:** `validate-deploy-config.mjs` (OKF 0.2 conformance + loose-doc hygiene), `.rules/sync.mjs --check`, and Vite static build verification of `agent-bus.helms.ai`.
+
+### Match the marketplace launcher to a signed release
+
+The marketplace ships the thin plugin under `plugins/agent-bus`. Its version matches the Go runtime. The legacy Node package at the repository root has a separate version. Before publishing, run `bash scripts/check-release-tag.sh "v$(jq -er .version plugins/agent-bus/.claude-plugin/plugin.json)"` on the intended commit. The release workflow accepts the matching stable tag. For a manual retry, select that same tag.
+
+A push to main can arrive before the binary. The vendor workflow checks the latest public release on every such push and checks main again when the release workflow succeeds. It compares the Ed25519-signed checksums, manifest, release channel, wire version, launcher compatibility and published digests for six archives. It then installs and reopens the plugin in a disposable home on Linux without repository credentials. Only a successful install enables the marketplace PR job. Maintainers can rerun the vendor workflow on main.
+
+To reproduce the gate from the repository root with the GitHub CLI and jq, use a temporary directory.
+
+```sh
+dir=$(mktemp -d)
+gh api repos/ryanhelms/agent-bus/releases/latest > "$dir/release.json"
+tag=$(jq -er .tag_name "$dir/release.json")
+gh release download "$tag" --repo ryanhelms/agent-bus --dir "$dir" \
+  --pattern release-manifest.json --pattern checksums.txt --pattern checksums.txt.sig
+node scripts/check-marketplace-release.mjs "$dir" &&
+  bash scripts/smoke-marketplace-install.sh "$tag"
+```
+
+Exit code 2 from the Node check means the verified release is too old for this launcher. Wait for the compatible binary. Exit code 1 means verification failed. Check the release assets before retrying. The smoke test uses a new home and local mode, leaving existing profiles and services alone.
+
+For a clean installation while the marketplace is ahead of the published binary, use the thin plugin from the matching stable Git tag. In a trusted checkout of that tag, run `node plugins/agent-bus/scripts/bootstrap.mjs --mode local --json` for the standalone CLI. The launcher verifies the downloaded binary before installation. Features added after the tag require a newer release.
 
 ### Maintaining the documentation site
 

@@ -2,6 +2,25 @@
 
 ## 2026-12-12
 
+- Preserved [personal notification retries](architecture/session-messaging.md#receive-notifications-and-resume) when the listener loses its connection while recording delivery.
+
+- Added [keyboard mention selection in the console](architecture/web-ui.md#mention-people-and-agents), reply previews, personal unread jumps and verified answer counts.
+
+- Exposed [mentions in the CLI and MCP](reference/cli-and-mcp.md#personal-attention-and-directed-replies). Added the optional [Harness SPI 1.3.0 messaging feature](architecture/session-messaging.md#mention-a-room-member) and full-message delivery to a linked operator harness.
+
+- Added [signed room attention](architecture/go-runtime-rfc.md#room-audience-and-reply-correlation) and named responders. Preserved direct reply privacy and aligned request tracking, retries and timeout notices.
+
+- Made the [console wiretap](architecture/web-ui.md) respond to file changes. Slow clients resume at the latest snapshot and each connection keeps its own operator identity.
+
+- Added [listener recovery and a distributed messaging test](architecture/session-messaging.md#run-the-distributed-messaging-test). Made [profile creation and enrollment](reference/cli-and-mcp.md) respect named configurations. Reduced repeated mailbox work on exact replies.
+
+- Added [release and installation checks](architecture/go-runtime-rfc.md#match-the-marketplace-launcher-to-a-signed-release) before copying the plugin into the marketplace.
+
+- Simplified the [console](architecture/web-ui.md), added room sender filters, search across loaded messages, stable reading positions and on-demand metrics from supervised extensions.
+- Added an offline [extension packer](architecture/extending.md#build-a-single-file-extension-in-its-own-repository) and an opt-in metrics projection for Go and Node subprocess taps. Documented the [CLI](reference/cli-and-mcp.md), bounded replay tracking and the supervisor health contract.
+- Added [session messaging](architecture/session-messaging.md) for the 2.10.0 runtime and 1.6.0 legacy plugin. Documented the 1.2.0 messaging contract, secure socket binding, mailbox resume, reply correlation, distinct acknowledgment outcomes, scanner pooling and [metadata notifications](reference/cli-and-mcp.md).
+- Updated the [console](architecture/web-ui.md) with live scrolling, a threaded view, answer counts, jump links and an invitation form. Added [remote invitations](backbone/shared-nats-broker.md#invite-a-person-and-their-agents) for people and their local agents with isolated profiles and optional device pins.
+- Added communication styles, mailbox summary controls and a repeatable [SPI capability review](architecture/session-messaging.md#verify-compatibility). Verified remote conversations with two operators and four agents over TLS.
 - Updated the [documentation site](architecture/go-runtime-rfc.md#maintaining-the-documentation-site) to use the shared Helms styles, self-hosted fonts and optional guide navigation. The default landing page keeps the Agent Bus marketplace links.
 - Documented `npm run sync:deps -- --dry-run` from `site/`. Failed package lookups leave all manifests unchanged. Direct dependency updates require successful verification and a GitHub App token. Otherwise the workflow opens or updates a pull request.
 - Aligned the local dependency preview with the workflow. Both check only `site/`. Regenerating the workflow preserves that scope and `direct` mode.

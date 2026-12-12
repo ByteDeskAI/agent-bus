@@ -79,6 +79,7 @@ type DirRow struct {
 
 // EnsureOptions parameterizes EnsureIdentity.
 type EnsureOptions struct {
+	ExistingOnly    bool // Resolve a verified local binding without creating keys or refreshing its lease.
 	Root            string
 	CWD             string
 	Principal       string
@@ -131,16 +132,17 @@ type Session struct {
 	LeaseOwner      string
 	LeaseUntil      int64
 
-	root       string
-	dir        Directory
-	stateStore state.Store
-	registry   map[string]any
-	sessionKey ed25519.PrivateKey
-	sessionPub string
-	cert       Cert
-	endorse    string
-	leaseTTLMS int64
-	now        func() int64
+	root         string
+	dir          Directory
+	stateStore   state.Store
+	registry     map[string]any
+	sessionKey   ed25519.PrivateKey
+	sessionPub   string
+	cert         Cert
+	endorse      string
+	leaseTTLMS   int64
+	existingOnly bool
+	now          func() int64
 
 	leaseMu  sync.Mutex
 	mu       sync.RWMutex
@@ -176,7 +178,7 @@ func EnsureIdentity(ctx context.Context, opts EnsureOptions) (*Session, error) {
 		dir = NewFileDirectory(dirPath)
 	}
 
-	devKP, devID, err := loadOrCreateDeviceKey(filepath.Join(opts.Root, "identity", "device"))
+	devKP, devID, err := loadOrCreateDeviceKey(filepath.Join(opts.Root, "identity", "device"), opts.ExistingOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +228,7 @@ func EnsureIdentity(ctx context.Context, opts EnsureOptions) (*Session, error) {
 
 	bindKeyHash := crypto.SHA256Hex([]byte(fmt.Sprintf("%s\x00%s\x00%s\x00%s", host, sessionToken, opts.Principal, devID)))
 	bindFile := filepath.Join(opts.Root, "identity", "device", "sessions", bindKeyHash+".json")
-	bind, err := loadOrCreateSessionBinding(bindFile, devKP, opts.Principal)
+	bind, err := loadOrCreateSessionBinding(bindFile, devKP, opts.Principal, opts.ExistingOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -279,32 +281,55 @@ func EnsureIdentity(ctx context.Context, opts EnsureOptions) (*Session, error) {
 	}
 
 	sess := &Session{
-		ID:          sessID,
-		Host:        host,
-		Repository:  repoPtr,
-		Source:      sourceKind,
-		Principal:   opts.Principal,
-		Standalone:  standalone,
-		Device:      devID,
-		ActorKind:   actorKind,
-		Operator:    CloneOperator(opInfo),
-		Presence:    presence,
-		ViewingRoom: viewingRoom,
-		Metadata:    meta,
-		LeaseOwner:  leaseOwner,
-		root:        opts.Root,
-		dir:         dir,
-		stateStore:  opts.State,
-		registry:    opts.Registry,
-		sessionKey:  privKey,
-		sessionPub:  bind.Cert.Session,
-		cert:        bind.Cert,
-		endorse:     bind.Endorsement,
-		leaseTTLMS:  ttlMS,
-		now:         nowFn,
-		rows:        make(map[string]*DirRow),
+		ID:           sessID,
+		Host:         host,
+		Repository:   repoPtr,
+		Source:       sourceKind,
+		Principal:    opts.Principal,
+		Standalone:   standalone,
+		Device:       devID,
+		ActorKind:    actorKind,
+		Operator:     CloneOperator(opInfo),
+		Presence:     presence,
+		ViewingRoom:  viewingRoom,
+		Metadata:     meta,
+		LeaseOwner:   leaseOwner,
+		root:         opts.Root,
+		dir:          dir,
+		stateStore:   opts.State,
+		registry:     opts.Registry,
+		sessionKey:   privKey,
+		sessionPub:   bind.Cert.Session,
+		cert:         bind.Cert,
+		endorse:      bind.Endorsement,
+		leaseTTLMS:   ttlMS,
+		existingOnly: opts.ExistingOnly,
+		now:          nowFn,
+		rows:         make(map[string]*DirRow),
 	}
 
+	if opts.ExistingOnly {
+		if err := sess.Refresh(ctx, false); err != nil {
+			return nil, err
+		}
+		row := sess.rows[sess.ID]
+		if row == nil || row.Data.ID != sess.ID || row.Data.Address == "" || row.Data.NeedsName ||
+			row.DeviceID != devID || row.Cert.Session != bind.Cert.Session ||
+			(row.Cert.Principal == nil && opts.Principal != "") ||
+			(row.Cert.Principal != nil && *row.Cert.Principal != opts.Principal) {
+			return nil, errors.New("unknown_sender", "no verified directory entry for the current session")
+		}
+		pub, err := parseSPKIB64(row.Cert.Session)
+		if err != nil || !privKey.Public().(ed25519.PublicKey).Equal(pub) {
+			return nil, errors.New("bad_signature", "session key does not match its directory entry")
+		}
+		if err := verifiedMailboxOwners(sess.rows).check(sess, row, row.Data.Mailbox, row.Data.Legacy); err != nil {
+			return nil, err
+		}
+		sess.applyCommittedDataLocked(row.Data)
+		sess.LeaseUntil = row.Data.Lease.Until
+		return sess, nil
+	}
 	if err := sess.upsertAndRefresh(ctx, policy, defaultAddr, baseAlias, opts.Rename, opts.Join, opts.Takeover, true, opts.HasMetadata || opts.Metadata != nil, opts.ClearMeta, opts.HasPresence || opts.Presence != "", opts.HasViewingRoom || opts.ViewingRoom != ""); err != nil {
 		return nil, err
 	}
@@ -409,6 +434,7 @@ func (s *Session) upsertAndRefresh(ctx context.Context, policy CollisionPolicy, 
 		s.Agent = s.Address
 	}
 
+	owners := verifiedMailboxOwners(existingRows)
 	writable := true
 	var outErr error
 	committed, chErr := s.dir.Change(ctx, "sessions."+s.ID, func(cur map[string]any) (map[string]any, any, error) {
@@ -471,6 +497,9 @@ func (s *Session) upsertAndRefresh(ctx context.Context, policy CollisionPolicy, 
 			}
 		}
 
+		if err := owners.check(s, curRow, nextMailbox, nextLegacy); err != nil {
+			return nil, nil, err
+		}
 		if nextNeedsName && curRow != nil {
 			// Enforce ask policy name_required when refreshing writable an unnamed duplicate
 			if curRow.Data.NeedsName && rename == "" && s.LeaseOwner == curRow.Data.Lease.Owner {
@@ -741,6 +770,11 @@ func (s *Session) Refresh(ctx context.Context, write bool) error {
 }
 
 func (s *Session) writeLeaseRefresh(ctx context.Context, wopts leaseWriteOptions) error {
+	// Even read-only authority RPCs attempt opportunistic renewals. Only
+	// an active harness can extend a lease or resume an expired session.
+	if s.existingOnly {
+		return errors.New("read_only", "resume the session through an active client before renewing its lease")
+	}
 	s.leaseMu.Lock()
 	defer s.leaseMu.Unlock()
 
@@ -1099,6 +1133,28 @@ func (s *Session) SignEnvelope(env *envelope.Envelope) (*envelope.Envelope, erro
 	})
 }
 
+// VerifyDirectoryEnvelope verifies signed posts for server-side observers
+// without registering a writable session or acquiring a mailbox lease.
+func VerifyDirectoryEnvelope(ctx context.Context, dir Directory, e *envelope.Envelope) bool {
+	if dir == nil || e == nil || e.SessionAuth == nil {
+		return false
+	}
+	raw, err := dir.Read(ctx, "sessions."+e.SessionAuth.ID)
+	if err != nil || raw == nil {
+		return false
+	}
+	row, err := parseAndVerifyDirRow(raw)
+	return err == nil && row.verifies(e)
+}
+
+func (row *DirRow) verifies(e *envelope.Envelope) bool {
+	if row.Data.ID != e.SessionAuth.ID || !row.ownsSender(e.From) {
+		return false
+	}
+	pub, err := parseSPKIB64(row.Cert.Session)
+	return err == nil && crypto.VerifyTuple(e.SigningTuple(), e.SessionAuth.Sig, pub)
+}
+
 // VerifyEnvelope validates envelope's `session_auth` signature and trust against directory & registry.
 func (s *Session) VerifyEnvelope(env *envelope.Envelope) bool {
 	if env == nil || env.SessionAuth == nil {
@@ -1126,19 +1182,10 @@ func (s *Session) VerifyEnvelope(env *envelope.Envelope) bool {
 	if row == nil {
 		return false
 	}
-	if row.Data.Policy == "name" {
-		if row.Cert.Principal == nil || *row.Cert.Principal != env.From {
-			return false
-		}
-		if !s.trustedDeviceFor(env.From, row.DeviceID) {
-			return false
-		}
-	}
-	pub, err := parseSPKIB64(row.Cert.Session)
-	if err != nil {
+	if row.Data.Policy == "name" && !s.trustedDeviceFor(env.From, row.DeviceID) {
 		return false
 	}
-	return crypto.VerifyTuple(env.SigningTuple(), env.SessionAuth.Sig, pub)
+	return row.verifies(env)
 }
 
 // SignBusOperation creates a signed RPC proof (`agent-bus-session-op-v1`).
@@ -1422,10 +1469,10 @@ func (s *Session) ExportBinding(targetPath string) error {
 	}
 
 	payload := map[string]any{
-		"v":               2,
-		"device_" + "key": dk,
+		"v":                2,
+		"device_" + "key":  dk,
 		"session_" + "key": found,
-		"session":         s.ID,
+		"session":          s.ID,
 	}
 	raw, err := json.MarshalIndent(payload, "", "  ")
 	if err != nil {
@@ -1490,6 +1537,20 @@ func loadVerifiedRows(ctx context.Context, dir Directory) (map[string]*DirRow, e
 	return out, nil
 }
 
+func (row *DirRow) ownsSender(from string) bool {
+	d := row.Data
+	if d.NeedsName || from == "" {
+		return false
+	}
+	if d.Policy == "name" || d.Legacy && row.Cert.Principal != nil && *row.Cert.Principal != "" {
+		return row.Cert.Principal != nil && *row.Cert.Principal == from
+	}
+	if d.Policy == "shared" {
+		return d.Mailbox == from
+	}
+	return d.Address == from && (d.Mailbox == "" || d.Mailbox == from)
+}
+
 func parseAndVerifyDirRow(raw map[string]any) (*DirRow, error) {
 	b, err := json.Marshal(raw)
 	if err != nil {
@@ -1498,6 +1559,9 @@ func parseAndVerifyDirRow(raw map[string]any) (*DirRow, error) {
 	var row DirRow
 	if err := json.Unmarshal(b, &row); err != nil {
 		return nil, err
+	}
+	if row.Data.ID != crypto.SHA256Hex([]byte(row.Cert.Session)) {
+		return nil, errors.New("bad_signature", "invalid session directory identifier")
 	}
 	pubDev, err := parseSPKIB64(row.Cert.Device)
 	if err != nil {
@@ -1522,7 +1586,7 @@ func parseAndVerifyDirRow(raw map[string]any) (*DirRow, error) {
 	return &row, nil
 }
 
-func loadOrCreateDeviceKey(devDir string) (*crypto.Ed25519Keypair, string, error) {
+func loadOrCreateDeviceKey(devDir string, existingOnly bool) (*crypto.Ed25519Keypair, string, error) {
 	keyFile := filepath.Join(devDir, "key.json")
 	if raw, err := os.ReadFile(keyFile); err == nil {
 		var dk localDeviceKey
@@ -1536,6 +1600,11 @@ func loadOrCreateDeviceKey(devDir string) (*crypto.Ed25519Keypair, string, error
 				}
 			}
 		}
+	} else if existingOnly {
+		return nil, "", err
+	}
+	if existingOnly {
+		return nil, "", errors.New("bad_signature", "invalid local session material")
 	}
 	kp, err := crypto.GenerateEd25519Keypair()
 	if err != nil {
@@ -1555,12 +1624,17 @@ func loadOrCreateDeviceKey(devDir string) (*crypto.Ed25519Keypair, string, error
 	return kp, devID, nil
 }
 
-func loadOrCreateSessionBinding(file string, devKP *crypto.Ed25519Keypair, principal string) (*localSessionBinding, error) {
+func loadOrCreateSessionBinding(file string, devKP *crypto.Ed25519Keypair, principal string, existingOnly bool) (*localSessionBinding, error) {
 	if raw, err := os.ReadFile(file); err == nil {
 		var b localSessionBinding
 		if json.Unmarshal(raw, &b) == nil && b.Priv != "" && b.Cert.Session != "" {
 			return &b, nil
 		}
+	} else if existingOnly {
+		return nil, err
+	}
+	if existingOnly {
+		return nil, errors.New("bad_signature", "invalid local session material")
 	}
 	sessKP, err := crypto.GenerateEd25519Keypair()
 	if err != nil {

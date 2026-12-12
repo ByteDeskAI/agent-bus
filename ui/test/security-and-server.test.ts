@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { supervisorMetrics } from '../server/extension-metrics.js';
 import { resolveAction } from '../server/actions.js';
 import type { BusSource } from '../server/bus-source.js';
-import { buildBusChildEnv, unwrapMcpToolResult } from '../server/bus-source.js';
+import { HybridBusSource, buildBusChildEnv, unwrapMcpToolResult } from '../server/bus-source.js';
 import { loadConfig, resolveRequestOperator } from '../server/config.js';
 import { BusBridgeFacade } from '../server/facade.js';
 import { scrubLogLine, scrubText } from '../server/scrub.js';
@@ -190,7 +191,7 @@ describe('server security & operator attribution', () => {
       onResourceUpdated: () => () => {},
       callTool: vi.fn(async (name: string) => {
         called.push(name);
-        if (name === 'status') return { version: '2.3.1', adapters: { nats: { paused: false } }, routes: ['nats'] };
+        if (name === 'status') return { version: '2.3.1', agent: 'console', adapters: { nats: { paused: false } }, routes: ['nats'] };
         return [];
       }) as BusSource['callTool'],
       runCli: vi.fn(async () => ({})) as BusSource['runCli'],
@@ -204,6 +205,7 @@ describe('server security & operator attribution', () => {
     expect(called).toContain('status');
     expect(called).toContain('identity_list');
     expect(facade.getSnapshot().mode).toBe('readonly');
+    expect(facade.getSnapshot().status.identity).toBeNull();
   });
 
   it('scrubs tokens and auth headers cleanly', () => {
@@ -283,12 +285,12 @@ describe('server security & operator attribution', () => {
         if (name === 'status') return { version: '2.3.2', adapters: { local: { paused: false } }, routes: ['local'] };
         if (name === 'inbox') {
           return [
-            { id: 'e-none', ts: '2026-12-10T18:00:00Z', from: 'a', to: 'b', marker: 'NOTE', subject: 'A', body: 'a' },
+            { id: 'e-none', ts: '2026-12-10T18:00:00Z', from: 'a', room: 'team', to: 'team', marker: 'NOTE', subject: 'A', body: 'a' },
             {
               id: 'e-signed',
               ts: '2026-12-10T18:00:01Z',
               from: 'a',
-              to: 'b',
+              room: 'team', to: 'team',
               marker: 'NOTE',
               subject: 'B',
               body: 'b',
@@ -298,7 +300,7 @@ describe('server security & operator attribution', () => {
               id: 'e-verified',
               ts: '2026-12-10T18:00:02Z',
               from: 'a',
-              to: 'b',
+              room: 'team', to: 'team',
               marker: 'NOTE',
               subject: 'C',
               body: 'c',
@@ -555,7 +557,7 @@ describe('server security & operator attribution', () => {
           return { version: '2.3.6', update_available: false, staged_version: null };
         }
         if (name === 'extension_health') {
-          return { ok: false, extensions: { slack: { ok: false, detail: 'socket token revoked' } } };
+          return { ok: false, extensions: { slack: { ok: false, detail: 'socket token revoked', metrics: { messages: 0 } } } };
         }
         if (name === 'extension_dlq') {
           return [
@@ -612,6 +614,7 @@ describe('server security & operator attribution', () => {
 
     // Extension detail: reads SlackExtension detail error, v2.3.9 subprocess code fallback, and preserves DLQ ids
     const extDetail = await facade.getExtensionDetail('slack');
+    expect(extDetail.metrics).toBeUndefined();
     expect(extDetail.health['Last error']).toBe('socket token revoked');
     expect(extDetail.dlq.map((d) => d.id)).toEqual(['dlq-1', 'dlq-2']);
 
@@ -785,6 +788,14 @@ describe('server security & operator attribution', () => {
             extensions: {
               'audit-bridge': {
                 ok: true,
+                detail: 'Worker summary',
+                metric_order: ['untrusted', 'latency_ms.mean', 'latency_ms.mean', 'messages'],
+                metrics: {
+                  messages: 25,
+                  latency_ms: { mean: 13.5, min: 0, notes: 'private', nested: { x: 1 } },
+                  invalid: [7],
+                  'bad label': 3,
+                },
                 delivered: 16,
                 acked: 16,
                 nacked: 2,
@@ -892,6 +903,11 @@ describe('server security & operator attribution', () => {
 
     // Health omits Acked / In flight, uses Delivered instead of Events written, keeps Nacked & Queued inbound (>0)
     const detail = await opFacade.getExtensionDetail('audit-bridge');
+    expect(detail.metrics).toEqual([
+      { name: 'latency_ms.mean', value: 13.5 },
+      { name: 'messages', value: 25 },
+      { name: 'latency_ms.min', value: 0 },
+    ]);
     expect(detail.health).toEqual({
       Delivered: '16',
       Nacked: '2',
@@ -909,5 +925,45 @@ describe('server security & operator attribution', () => {
     expect(logs.lines[1]).toBe('read config at ~/.local/state/ext/data/config.json and ~/secret/pkg/entry.mjs');
     const fakeWinPath = ['C:', `${'Us'}ers`, 'bob', 'app.log'].join('\\');
     expect(scrubLogLine(`path ${fakeWinPath}`)).toBe('path ~/app.log');
+  });
+});
+
+describe('worker measurement validation', () => {
+  it('accepts only bounded numeric fields and excludes nested data, arrays and free text', () => {
+    const measurements = supervisorMetrics({
+      messages: 0, value: Number.POSITIVE_INFINITY, missing: null, list: [23],
+      nested: { first: 1, further: { second: 2 } }, detail: 'ignored', 'bad label': 8,
+      ...Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`gauge_${i}`, i])),
+    }, ['nested.first', 'missing', 'bad label', 'messages']);
+    expect(measurements).toHaveLength(24);
+    expect(measurements.slice(0, 3)).toEqual([
+      { name: 'nested.first', value: 1 }, { name: 'messages', value: 0 }, { name: 'gauge_0', value: 0 },
+    ]);
+    expect(supervisorMetrics(null)).toEqual([]);
+  });
+});
+
+describe('operator event isolation', () => {
+  it('keeps a second connection and a reconnect bound to their own operator after an action', async () => {
+    const config = loadConfig({ AGENT_BUS_UI_MODE: 'operator', AGENT_BUS_OPERATOR_HANDLE: 'default' });
+    const source = new HybridBusSource(config);
+    vi.spyOn(source, 'callTool').mockResolvedValue([]);
+    vi.spyOn(source, 'runCli').mockResolvedValue({});
+    const facade = new BusBridgeFacade(config, source);
+    const actor = { handle: 'sender', name: 'Sender', email: 'sender@example.test' };
+    const viewer = { handle: 'second', name: 'Second' };
+    const frames: string[] = [];
+    const sink = { write(frame: string): boolean { frames.push(frame); return true; } };
+    const close = facade.subscribeEvents(sink, 0, viewer);
+    await facade.executeAction('adapter_resume', { adapter: 'ALL' }, actor);
+    await facade.executeAction('adapter_resume', { adapter: 'ALL' }, actor);
+    close();
+    const closeReplay = facade.subscribeEvents(sink, 1, viewer);
+    closeReplay();
+    expect(frames).toHaveLength(4);
+    for (const frame of frames) {
+      expect(frame).toContain('"actingOperator":{"handle":"second"');
+      expect(frame).not.toContain('sender@example.test');
+    }
   });
 });

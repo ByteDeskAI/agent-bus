@@ -22,12 +22,29 @@ import (
 
 func cmdExtension(ctx context.Context, rt *Runtime, rest []string, flags ParsedFlags) (int, error) {
 	if len(rest) == 0 {
-		return ExitUsage, buserr.New("usage", "usage: agent-bus extension <list|status|health|install|installed|upgrade|uninstall|enable|disable|config|supervisor|restart|unquarantine|logs|pause|resume|dlq|run>")
+		return ExitUsage, buserr.New("usage", "usage: agent-bus extension <list|status|health|pack|install|installed|upgrade|uninstall|enable|disable|config|supervisor|restart|unquarantine|logs|pause|resume|dlq|run>")
 	}
 	sub := rest[0]
 	args := rest[1:]
 
 	switch sub {
+	case "pack":
+		if len(args) != 0 || flags.Str("source") == "" || flags.Str("out") == "" {
+			return ExitUsage, buserr.New("usage", "usage: agent-bus extension pack --source <directory> --out <new-directory> [--json]")
+		}
+		resolve := func(value string) string {
+			if filepath.IsAbs(value) {
+				return filepath.Clean(value)
+			}
+			return filepath.Join(rt.CWD, value)
+		}
+		result, err := extensions.PackExtension(extensions.PackOptions{Source: resolve(flags.Str("source")), Output: resolve(flags.Str("out"))})
+		if err != nil {
+			return ExitError, err
+		}
+		rt.print(flags, result, fmt.Sprintf("Packed %s %s into %s", result.Name, result.Version, result.Directory))
+		return ExitOK, nil
+
 	case "list", "status":
 		bc, err := rt.openBus(ctx, flags, true, false, true)
 		if err != nil {
@@ -769,7 +786,7 @@ func cmdNats(ctx context.Context, rt *Runtime, rest []string, flags ParsedFlags)
 					_, _ = fmt.Fprintf(errOut, "[nats serve] WARNING: reaction bucket provisioning skipped: %s\n", secrets.ScrubText(rErr.Error()))
 				}
 			}
-			eh, failedExts, eErr := bus.CreateStaticExtensionHostFaultIsolated(runCtx, bc.Config, bc.Env, bc.Identity, bc.Protocol, bc.Events, bc.Pool)
+			eh, failedExts, eErr := bus.CreateStaticExtensionHostFaultIsolated(runCtx, bc.Config, bc.Env, bc.Identity, bc.Protocol, bc.Events, bc.Pool, bc.Directory)
 			if eErr != nil {
 				_, _ = fmt.Fprintf(errOut, "[nats serve] WARNING: extension host skipped (authority continues serving): %s\n", secrets.ScrubText(eErr.Error()))
 			} else {

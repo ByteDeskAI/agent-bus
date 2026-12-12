@@ -1,3 +1,6 @@
+import { roomAudience } from '../server/attention';
+import { mentionReads } from './state/mentionReads';
+import type { JSX } from 'preact';
 import { useEffect } from 'preact/hooks';
 import {
   activePausedAdapters,
@@ -5,19 +8,19 @@ import {
   buildActorDisplayMap,
   directPeers,
   extensionAttentionCount,
+  formatAbsoluteTime,
   scopePath,
+  roomSenders,
   sortRoomsByActivity,
   unreadPriorityCount,
-  unreadRoomCount,
 } from './domain/selectors';
 import type { NavTab, ThemePreference } from './domain/types';
 import { CommandPalette, type PaletteItem } from './organisms/CommandPalette';
 import { DetailsPanel } from './organisms/DetailsPanel';
 import { KillSwitchBanner } from './organisms/KillSwitchBanner';
 import { Sidebar, type DirectEntry } from './organisms/Sidebar';
-import { StatusBar } from './organisms/StatusBar';
 import { ToastStack } from './organisms/ToastStack';
-import { connectionWords, TopBar } from './organisms/TopBar';
+import { TopBar } from './organisms/TopBar';
 import { AgentsPage } from './pages/AgentsPage';
 import { ConversationPage } from './pages/ConversationPage';
 import { DetailsContext } from './pages/DetailsContext';
@@ -36,6 +39,8 @@ import {
   loadArchivedRooms,
   modeSignal,
   navigate,
+  messageJumpSignal,
+  setQueryParam,
   navigateTab,
   navigateTrace,
   paletteOpenSignal,
@@ -61,7 +66,7 @@ const VIEWS: readonly { readonly tab: NavTab; readonly label: string }[] = [
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent);
 
-export function App() {
+export function App(): JSX.Element {
   useEffect(() => startStoreLifecycle(), []);
 
   const snap = snapshotSignal.value;
@@ -82,11 +87,21 @@ export function App() {
   const selfAddr = snap?.status.identity ?? null;
   const selfId = selfAddr ? idByAddr.get(selfAddr) ?? null : null;
   const resolvedTheme = resolveEffectiveTheme(theme);
-  const hasIdentity = Boolean(selfAddr);
+  const hasIdentity = mode === 'operator' && Boolean(selfAddr);
+  const mentions = mentionReads.unread(snap);
+  const nextMention = mentions[0];
+  const jumpToMessage = (id: string, room: string | null, peer: string): void => {
+    navigateTrace(room ? { kind: 'room', name: room } : { kind: 'direct', peer });
+    if (window.matchMedia?.('(max-width: 1179px)').matches) detailsOpenSignal.value = false;
+    messageJumpSignal.value = id;
+  };
 
-  const roomUnread: Record<string, number> = {};
-  for (const r of rooms) roomUnread[r.name] = unreadRoomCount(envelopes, r.name);
-  const direct: DirectEntry[] = directPeers(envelopes, identities).map((d) => {
+  const roomUnread: Record<string, number> = Object.create(null);
+  for (const env of envelopes) {
+    const room = roomAudience(env);
+    if (room && (!hasIdentity || !env.handled)) roomUnread[room] = (roomUnread[room] ?? 0) + 1;
+  }
+  const direct: DirectEntry[] = directPeers(hasIdentity ? envelopes : [], identities, selfAddr).map((d) => {
     const id = idByAddr.get(d.peer);
     const env = envelopes.find((e) => e.from === d.peer);
     return {
@@ -111,7 +126,7 @@ export function App() {
   const pausedAdapters = activePausedAdapters(snap?.adapters ?? []);
   const attention = busAttention(snap);
 
-  const paletteItems: PaletteItem[] = [
+  const paletteItems: PaletteItem[] = paletteOpen ? [
     ...(hasIdentity
       ? [
           { id: 'go:inbox', label: 'Inbox', group: 'Mailbox', onSelect: () => navigateTrace({ kind: 'inbox' }) },
@@ -134,23 +149,10 @@ export function App() {
         label: labels.get(i.address) ?? i.alias,
         group: i.actorKind === 'operator' ? 'Operator' : 'Agent',
         keywords: `${i.address} ${i.host}`,
-        onSelect: () => navigate({ tab: 'agents', selection: { kind: 'peer', address: i.address }, params: {} }),
-      })),
-    ...envelopes
-      .slice(-40)
-      .reverse()
-      .map((env) => ({
-        id: `env:${env.id}`,
-        label: `${env.marker} ${env.subject || env.id.slice(0, 8)}`,
-        group: 'Envelope',
-        keywords: `${env.id} ${env.from} ${env.room ?? ''}`,
-        onSelect: () =>
-          navigate({
-            tab: 'rooms',
-            trace: env.room ? { kind: 'room', name: env.room } : { kind: 'inbox' },
-            selection: { kind: 'env', id: env.id },
-            params: {},
-          }),
+        onSelect: () => {
+          navigate({ tab: 'agents', selection: { kind: 'peer', address: i.address }, params: {} });
+          detailsOpenSignal.value = true;
+        },
       })),
     ...(['system', 'dark', 'light'] as readonly ThemePreference[]).map((pref) => ({
       id: `theme:${pref}`,
@@ -158,7 +160,16 @@ export function App() {
       group: 'Display',
       onSelect: () => applyTheme(pref),
     })),
-  ];
+    ...envelopes.slice().reverse().map((env) => ({
+      id: `env:${env.id}`,
+      label: env.subject || env.marker,
+      group: 'Message',
+      detail: `${labels.get(env.from) ?? env.fromAlias} · ${roomAudience(env) ? '#' + env.room : 'Direct'} · ${formatAbsoluteTime(env.ts)}`,
+      body: env.body,
+      keywords: `${env.id} ${env.from} ${env.marker} ${env.ts}`,
+      onSelect: () => jumpToMessage(env.id, roomAudience(env), env.from === selfAddr ? env.to : env.from),
+    })),
+  ] : [];
 
   let page;
   switch (route.tab) {
@@ -186,8 +197,6 @@ export function App() {
       break;
   }
 
-  const connWords = connectionWords(conn);
-  const lastEnv = envelopes.length > 0 ? envelopes[envelopes.length - 1]! : null;
   const sortedRooms = sortRoomsByActivity(rooms, envelopes);
   const homeScope = hasIdentity ? ({ kind: 'inbox' } as const) : sortedRooms[0] ? ({ kind: 'room', name: sortedRooms[0].name } as const) : ({ kind: 'inbox' } as const);
 
@@ -229,12 +238,21 @@ export function App() {
           scope={route.trace}
           hasIdentity={hasIdentity}
           inboxUnread={unreadPriorityCount(envelopes)}
+          mentionCount={mentions.length}
+          onJumpMention={() => {
+            if (nextMention) jumpToMessage(nextMention.id, roomAudience(nextMention), nextMention.from);
+          }}
           openRequestsCount={snap?.openRequestIds.length ?? 0}
           timeoutsCount={snap?.timeoutIds.length ?? 0}
           rooms={sortedRooms}
           archivedCount={snap?.archivedRoomsCount ?? 0}
           roomUnread={roomUnread}
           direct={direct}
+          senders={route.tab === 'rooms' && route.trace.kind === 'room' ? roomSenders(route.trace.name, envelopes, idByAddr) : []}
+          activeSender={route.params['from'] ?? ''}
+          onFilterSender={(address) => setQueryParam('from', address)}
+          transport={snap?.status.busMode ?? ''}
+          activeAgents={identities.filter((i) => i.actorKind === 'agent' && i.active).length}
           extensionAttention={extensionAttentionCount(snap)}
           pendingEnroll={snap?.enrollment.pending.length ?? 0}
           mode={mode}
@@ -271,16 +289,6 @@ export function App() {
           onClose={() => {
             detailsOpenSignal.value = false;
           }}
-        />
-      }
-      statusBar={
-        <StatusBar
-          busState={pausedAdapters.length > 0 ? 'paused' : conn.status === 'connected' ? 'live' : conn.status}
-          busWord={pausedAdapters.length > 0 ? 'paused' : conn.status === 'connected' ? 'live' : connWords.text.toLowerCase()}
-          modeWord={mode === 'operator' ? (operator ? `operator @${operator.handle}` : 'operator') : 'read only'}
-          activeAgents={identities.filter((i) => i.actorKind === 'agent' && i.active).length}
-          transport={snap?.status.busMode ?? null}
-          last={lastEnv ? `${lastEnv.marker} from ${labels.get(lastEnv.from) ?? lastEnv.fromAlias}` : null}
         />
       }
       dock={<ToastStack toasts={toasts} onDismiss={dismissToast} />}

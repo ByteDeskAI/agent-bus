@@ -19,21 +19,22 @@ import (
 const (
 	URIProtocolActive = "agent-bus://protocol/active"
 	URIInboxUnread    = "agent-bus://inbox/unread"
+	URIInboxMentions  = "agent-bus://inbox/mentions"
 	URIStatus         = "agent-bus://status"
 )
 
 var (
-	roomParamRe   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,79}$`)
-	extParamRe    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
-	threadCtrlRe  = regexp.MustCompile(`[\x00-\x1f\x7f]`)
+	roomParamRe  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,79}$`)
+	extParamRe   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
+	threadCtrlRe = regexp.MustCompile(`[\x00-\x1f\x7f]`)
 )
 
 // ResourceDef defines a static MCP resource (optionally subscribable).
 type ResourceDef struct {
-	URI          string `json:"uri"`
-	Name         string `json:"name"`
-	MimeType     string `json:"mimeType"`
-	Subscribable bool   `json:"-"`
+	URI          string                                                        `json:"uri"`
+	Name         string                                                        `json:"name"`
+	MimeType     string                                                        `json:"mimeType"`
+	Subscribable bool                                                          `json:"-"`
 	Read         func(ctx context.Context, env map[string]string) (any, error) `json:"-"`
 }
 
@@ -45,7 +46,7 @@ type TemplateDef struct {
 	MimeType    string `json:"mimeType"`
 	vars        []string
 	regex       *regexp.Regexp
-	Validate    func(params map[string]string) bool                                        `json:"-"`
+	Validate    func(params map[string]string) bool                                                     `json:"-"`
 	Read        func(ctx context.Context, env map[string]string, params map[string]string) (any, error) `json:"-"`
 }
 
@@ -167,7 +168,7 @@ func compileTemplateRegex(tmpl string) ([]string, *regexp.Regexp) {
 	return vars, regexp.MustCompile(pat.String())
 }
 
-// RegisterDefaultResources wires agent-bus://protocol/active, agent-bus://inbox/unread,
+// RegisterDefaultResources wires the active protocol, unread and personal inboxes,
 // and URI templates for status, rooms, threads, and extensions.
 func RegisterDefaultResources(reg *ResourceRegistry, opts ServerOptions) {
 	openBus := func(ctx context.Context, env map[string]string) (*bus.Context, error) {
@@ -192,25 +193,33 @@ func RegisterDefaultResources(reg *ResourceRegistry, opts ServerOptions) {
 		},
 	})
 
-	reg.RegisterResource(ResourceDef{
-		URI:          URIInboxUnread,
-		Name:         "Unread Agent Bus inbox",
-		MimeType:     "application/json",
-		Subscribable: true,
-		Read: func(ctx context.Context, env map[string]string) (any, error) {
-			bc, err := openBus(ctx, env)
-			if err != nil {
-				return nil, err
-			}
-			defer func() { _ = bc.Close() }()
-			rcv, err := bc.Router.Receive(ctx, router.ReceiveFilter{DryRun: true})
-			if err != nil {
-				return nil, err
-			}
-			return router.WaitMetadata(rcv.Messages), nil
-		},
-	})
+	for _, inbox := range []ResourceDef{
+		{URI: URIInboxUnread, Name: "Unread Agent Bus inbox"},
+		{URI: URIInboxMentions, Name: "Personal mentions in the bound Agent Bus mailbox"},
+	} {
+		reg.RegisterResource(ResourceDef{
+			URI:          inbox.URI,
+			Name:         inbox.Name,
+			MimeType:     "application/json",
+			Subscribable: true,
+			Read: func(ctx context.Context, env map[string]string) (any, error) {
+				bc, err := openBus(ctx, env)
+				if err != nil {
+					return nil, err
+				}
+				defer func() { _ = bc.Close() }()
+				if inbox.URI == URIInboxMentions {
+					return readMentions(ctx, bc)
+				}
+				rcv, err := bc.Router.Receive(ctx, router.ReceiveFilter{DryRun: true})
+				if err != nil {
+					return nil, err
+				}
+				return router.WaitMetadata(rcv.Messages), nil
+			},
+		})
 
+	}
 	reg.RegisterTemplate(TemplateDef{
 		URITemplate: URIStatus,
 		Name:        "Agent Bus live status",
@@ -383,12 +392,18 @@ func (m *subManager) Subscribe(ctx context.Context, uri string, env map[string]s
 		m.mu.Unlock()
 		return nil
 
-	case URIInboxUnread:
+	case URIInboxUnread, URIInboxMentions:
+		filter := router.ReceiveFilter{DryRun: true, MentionedOnly: uri == URIInboxMentions}
+		if filter.MentionedOnly && !personalMailbox(bc) {
+			cancel()
+			_ = bc.Close()
+			return buserr.New("forbidden", "personal mentions require a bound mailbox")
+		}
 		// Perform non-consuming initial read before reporting subscribe success.
 		seen := map[string]struct{}{}
-		if rcv, err := bc.Router.Receive(subCtx, router.ReceiveFilter{DryRun: true}); err == nil {
+		if rcv, err := bc.Router.Receive(subCtx, filter); err == nil {
 			for _, it := range rcv.Messages {
-				if it.Envelope != nil {
+				if it.Envelope != nil && !it.Held {
 					seen[it.Envelope.ID] = struct{}{}
 				}
 			}
@@ -398,13 +413,14 @@ func (m *subManager) Subscribe(ctx context.Context, uri string, env map[string]s
 			return err
 		}
 
-		wakeCh := make(chan struct{}, 8)
+		wakeCh := make(chan struct{}, 1)
 		var unsubs []func()
-		for _, ad := range bc.Router.Adapters {
+		for _, route := range bc.Router.Routes {
+			ad := bc.Router.Adapters[route]
 			if ad == nil {
 				continue
 			}
-			if u, uErr := ad.Subscribe(subCtx, adapters.HistoryFilter{
+			if u, uErr := adapters.SubscribeInboxWake(subCtx, ad, adapters.HistoryFilter{
 				Address: bc.Router.Self,
 				Box:     "inbox",
 				OnError: func(e error) {
@@ -412,7 +428,7 @@ func (m *subManager) Subscribe(ctx context.Context, uri string, env map[string]s
 						m.onError(uri, e)
 					}
 				},
-			}, func(_ adapters.InboundMessage) {
+			}, func() {
 				select {
 				case wakeCh <- struct{}{}:
 				default:
@@ -450,7 +466,7 @@ func (m *subManager) Subscribe(ctx context.Context, uri string, env map[string]s
 				_ = bc.Close()
 			}()
 			check := func() {
-				rcv, err := bc.Router.Receive(subCtx, router.ReceiveFilter{DryRun: true})
+				rcv, err := bc.Router.Receive(subCtx, filter)
 				if err != nil {
 					if subCtx.Err() == nil && m.onError != nil {
 						m.onError(uri, err)

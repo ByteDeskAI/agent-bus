@@ -29,20 +29,21 @@ import (
 
 // SendOptions parameterizes Send.
 type SendOptions struct {
-	To             string
-	Marker         string
-	Subject        string
-	Body           string
-	Thread         string
-	Room           string
-	Needs          string
-	ReplyTo        string
-	Refs           []string
-	TTLSeconds     *float64
-	Record         bool
-	SubmissionID   string
-	ProtocolFields map[string]any
-	MachineFields  *envelope.MachineLineFields
+	To                   string
+	Marker               string
+	Subject              string
+	Body                 string
+	Thread               string
+	Room                 string
+	Needs                string
+	ReplyTo              string
+	Refs                 []string
+	Mentions, Responders []string
+	TTLSeconds           *float64
+	Record               bool
+	SubmissionID         string
+	ProtocolFields       map[string]any
+	MachineFields        *envelope.MachineLineFields
 }
 
 // SendTyped dispatches a message through Context.Router and returns the typed router result.
@@ -66,13 +67,14 @@ func (c *Context) SendTyped(ctx context.Context, opts SendOptions) (*router.Send
 		recPtr = &b
 	}
 	return c.Router.Send(ctx, router.SendRequest{
-		To:             opts.To,
-		Room:           roomPtr,
-		Thread:         opts.Thread,
-		Marker:         strings.ToUpper(opts.Marker),
-		Subject:        opts.Subject,
-		Body:           opts.Body,
-		Refs:           opts.Refs,
+		To:       opts.To,
+		Room:     roomPtr,
+		Thread:   opts.Thread,
+		Marker:   strings.ToUpper(opts.Marker),
+		Subject:  opts.Subject,
+		Body:     opts.Body,
+		Refs:     opts.Refs,
+		Mentions: opts.Mentions, Responders: opts.Responders,
 		ReplyTo:        repPtr,
 		Needs:          opts.Needs,
 		TTL:            opts.TTLSeconds,
@@ -119,6 +121,10 @@ func FormatSendResult(res *router.SendResult, submissionID string) map[string]an
 		"notices":       notices,
 		"auto_archived": []any{},
 	}
+	if a := envelope.AttentionFor(res.Envelope); len(a.Mentions) > 0 {
+		out["mentions"] = a.Mentions
+		out["responders"] = append([]string{}, a.Responders...)
+	}
 	if submissionID != "" {
 		out["submission_id"] = submissionID
 	}
@@ -132,48 +138,12 @@ type InboxOptions struct {
 	Markers        []string
 	Needs          []string
 	InfoOnly       bool
+	MentionedOnly  bool
 	MetadataOnly   bool
 	IncludeHandled bool
 	Peek           bool
 	Chronological  bool
 	Limit          int
-}
-
-// sentMessageIDs gathers IDs of messages sent by this identity from both local outbox state and adapter outbox history.
-func (c *Context) sentMessageIDs(ctx context.Context) map[string]struct{} {
-	ids := map[string]struct{}{}
-	if c.Router == nil || c.Router.Self == "" {
-		return ids
-	}
-	if c.State != nil {
-		if savedList, err := c.State.Outbox(c.Router.Self).List(ctx); err == nil {
-			for _, saved := range savedList {
-				if e := decodeOutboxEnvelope(saved); e != nil && e.ID != "" {
-					ids[e.ID] = struct{}{}
-				}
-			}
-		}
-	}
-	for _, ad := range c.Adapters {
-		if ad == nil {
-			continue
-		}
-		if c.State != nil {
-			if paused, _ := c.State.IsPaused(ctx, ad.Name()); paused {
-				continue
-			}
-		}
-		hist, err := ad.History(ctx, adapters.HistoryFilter{Address: c.AddressFor(c.Endpoint, ad), Box: "outbox"})
-		if err != nil {
-			continue
-		}
-		for _, item := range hist {
-			if item.Envelope != nil && item.Envelope.ID != "" && item.Envelope.From == c.Router.Self {
-				ids[item.Envelope.ID] = struct{}{}
-			}
-		}
-	}
-	return ids
 }
 
 // Inbox reads and classifies messages without code duplication between CLI and MCP.
@@ -194,6 +164,7 @@ func (c *Context) Inbox(ctx context.Context, opts InboxOptions) (*router.Receive
 		Markers:        opts.Markers,
 		Needs:          opts.Needs,
 		InfoOnly:       opts.InfoOnly,
+		MentionedOnly:  opts.MentionedOnly,
 		IncludeHandled: opts.IncludeHandled,
 		Chronological:  opts.Chronological,
 		Limit:          opts.Limit,
@@ -209,7 +180,7 @@ func (c *Context) Inbox(ctx context.Context, opts InboxOptions) (*router.Receive
 	replyIDs := map[string]bool{}
 	closedIDs := map[string]bool{}
 	if len(rcv.Messages) > 0 {
-		sentIDs := c.sentMessageIDs(ctx)
+		sent, _, _ := c.Router.SentMessages(ctx)
 		var closingItems []router.InboxItem
 		var closingEnvs []*envelope.Envelope
 		byID := map[string]router.InboxItem{}
@@ -224,7 +195,7 @@ func (c *Context) Inbox(ctx context.Context, opts InboxOptions) (*router.Receive
 				*e.ReplyTo != "" &&
 				(e.Marker == "ANSWER" || e.Marker == "ACK")
 			if isOwnReply {
-				if _, own := sentIDs[*e.ReplyTo]; own {
+				if parent, own := sent[*e.ReplyTo]; own && parent.MatchesReply(m) {
 					replyIDs[e.ID] = true
 					if !opts.Peek && !opts.IncludeHandled && !m.Handled {
 						closingItems = append(closingItems, m)
@@ -282,7 +253,23 @@ func (c *Context) Inbox(ctx context.Context, opts InboxOptions) (*router.Receive
 		row["cursor"] = m.Cursor
 		row["held"] = m.Held
 		row["handled"] = m.Handled
+		if !m.Handled && c.State != nil {
+			if deferred, err := c.State.IsDeferred(ctx, c.Router.Self, m.Envelope.ID); err != nil {
+				return nil, nil, err
+			} else if deferred {
+				row["disposition"] = "deferred"
+			}
+		}
 		row["kind"] = kind
+		if m.SignatureVerified {
+			row["signature_verified"] = true
+		}
+		if a := m.Attention(); len(a.Mentions) > 0 {
+			row["mentions"] = a.Mentions
+			row["responders"] = append([]string{}, a.Responders...)
+			row["mentioned"] = m.Mentioned
+			row["reply_requested"] = m.ReplyRequested
+		}
 		if replyIDs[m.Envelope.ID] {
 			row["class"] = "reply"
 			row["closed"] = closedIDs[m.Envelope.ID]
@@ -294,29 +281,72 @@ func (c *Context) Inbox(ctx context.Context, opts InboxOptions) (*router.Receive
 
 // ReplyOptions parameterizes Reply.
 type ReplyOptions struct {
-	ID           string
-	Body         string
-	Marker       string
-	Needs        string
-	Keep         bool
-	SubmissionID string
-	NoReply      bool
-	TTLSeconds   *float64
-	Refs         []string
+	Subject              string
+	ID                   string
+	Body                 string
+	Marker               string
+	Needs                string
+	Keep                 bool
+	SubmissionID         string
+	NoReply              bool
+	TTLSeconds           *float64
+	Refs                 []string
+	Mentions, Responders []string
 }
 
 // Reply answers an inbound message by ID or unique prefix, marks handled via WithAckClaims if configured, and flushes ACKs.
 func (c *Context) Reply(ctx context.Context, opts ReplyOptions) (map[string]any, error) {
-	if c.Router == nil {
-		return nil, buserr.New("bad_config", "router not initialized")
-	}
-	rcv, err := c.Router.Receive(ctx, router.ReceiveFilter{IncludeHandled: true, DryRun: true})
+	target, err := c.resolveReply(ctx, opts.ID, false)
 	if err != nil {
 		return nil, err
 	}
+	result, err := c.sendReply(ctx, opts, target)
+	if err != nil {
+		return nil, err
+	}
+	out := FormatSendResult(result.send, opts.SubmissionID)
+	out["acked"] = result.acked
+	out["ack_sent"] = result.ackSent
+	out["ack_failed"] = result.ackFailed
+	return out, nil
+}
+
+type replyTarget struct {
+	item       router.InboxItem
+	fromOutbox bool
+	address    string
+	room       *string
+}
+
+type replyDelivery struct {
+	send      *router.SendResult
+	acked     []string
+	ackSent   []map[string]any
+	ackFailed []map[string]any
+}
+
+// An SPI caller must match an exact ID. The CLI also supports a unique prefix.
+func (c *Context) resolveReply(ctx context.Context, id string, exact bool) (*replyTarget, error) {
+	matches := func(candidate string) bool {
+		return candidate == id || (!exact && strings.HasPrefix(candidate, id))
+	}
+	if c.Router == nil {
+		return nil, buserr.New("bad_config", "router not initialized")
+	}
+	filter := router.ReceiveFilter{IncludeHandled: true, DryRun: true}
+	if exact {
+		filter.ExactID = id
+	}
+	rcv, err := c.Router.Receive(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	if exact && len(rcv.Errors) > 0 {
+		return nil, buserr.New("network", "incomplete inbox while resolving reply target")
+	}
 	var hits []router.InboxItem
 	for _, m := range rcv.Messages {
-		if m.Envelope != nil && (m.Envelope.ID == opts.ID || strings.HasPrefix(m.Envelope.ID, opts.ID)) {
+		if m.Envelope != nil && matches(m.Envelope.ID) {
 			hits = append(hits, m)
 		}
 	}
@@ -346,10 +376,10 @@ func (c *Context) Reply(ctx context.Context, opts ReplyOptions) (map[string]any,
 				continue
 			}
 			for _, m := range hist {
-				if m.Envelope == nil {
+				if m.Envelope == nil || m.Envelope.From != c.Router.Self {
 					continue
 				}
-				if m.Envelope.ID != opts.ID && !strings.HasPrefix(m.Envelope.ID, opts.ID) {
+				if !matches(m.Envelope.ID) {
 					continue
 				}
 				if _, dup := seen[m.Envelope.ID]; dup {
@@ -367,80 +397,104 @@ func (c *Context) Reply(ctx context.Context, opts ReplyOptions) (map[string]any,
 		fromOutbox = len(hits) > 0
 	}
 	if len(hits) != 1 {
-		return nil, buserr.New("usage", fmt.Sprintf("%s matches %d messages in your inbox or outbox", opts.ID, len(hits)))
+		return nil, buserr.New("usage", fmt.Sprintf("%s matches %d messages in your inbox or outbox", id, len(hits)))
 	}
 	orig := hits[0]
 	e := orig.Envelope
-	inRoom := e.Room != nil && (e.To == *e.Room || strings.TrimSpace(*e.Room) != "")
+	inRoom := e.IsBroadcast()
 	target := e.From
 	if fromOutbox && (e.From == c.Router.Self || e.From == c.Endpoint) && !inRoom {
 		target = e.To
 	}
-	var roomPtr *string
+	roomPtr := e.Room
 	if inRoom {
 		target = *e.Room
-		rm := *e.Room
-		roomPtr = &rm
 	}
+	return &replyTarget{item: orig, fromOutbox: fromOutbox, address: target, room: roomPtr}, nil
+}
+
+func (c *Context) sendReply(ctx context.Context, opts ReplyOptions, target *replyTarget) (*replyDelivery, error) {
+	orig := target.item
+	e := orig.Envelope
 	marker := "ANSWER"
 	if opts.Marker != "" {
 		marker = strings.ToUpper(opts.Marker)
 	}
-	open := !fromOutbox && !orig.Handled && !opts.Keep
+	subject := e.Subject
+	if opts.Subject != "" {
+		subject = opts.Subject
+	}
+	open := !target.fromOutbox && !orig.Handled && !opts.Keep
 
-	var out map[string]any
+	var out *replyDelivery
 	work := func(held []*envelope.Envelope) error {
 		if open && len(held) == 0 {
 			return buserr.New("claimed_elsewhere", "Another session of this agent is handling this message. Nothing was sent.")
 		}
 		res, sErr := c.Router.Send(ctx, router.SendRequest{
 			SubmissionID: opts.SubmissionID,
-			To:           target,
-			Room:         roomPtr,
+			To:           target.address,
+			Direct:       !e.IsBroadcast(),
+			Room:         target.room,
 			Marker:       marker,
-			Subject:      e.Subject,
+			Subject:      subject,
 			Body:         opts.Body,
 			Thread:       e.Thread,
 			ReplyTo:      &e.ID,
 			Needs:        opts.Needs,
 			TTL:          opts.TTLSeconds,
-			Refs:         opts.Refs,
+			Refs:         inheritCorrelation(e, opts.Refs),
+			Mentions:     opts.Mentions, Responders: opts.Responders,
 		})
 		if sErr != nil {
 			return sErr
 		}
-		whole := len(res.Failed) == 0
+		whole := len(res.Failed) == 0 && len(res.Receipts) > 0
 		acked := []string{}
 		var ackSent, ackFailed []map[string]any
-		if whole && len(held) > 0 {
+		if whole && open && len(held) > 0 {
 			if e.Needs == "ack" && !opts.NoReply {
 				_ = QueueAck(ctx, c.Router, e)
 				ackSent, ackFailed, _ = FlushAcks(ctx, c.Router)
 			}
-			_ = c.Router.MarkHandled(ctx, []router.InboxItem{orig}, "accepted")
+			if err := c.Router.MarkHandled(ctx, []router.InboxItem{orig}, "accepted"); err != nil {
+				return err
+			}
 			acked = append(acked, e.ID)
 		}
-		out = FormatSendResult(res, opts.SubmissionID)
 		if ackSent == nil {
 			ackSent = []map[string]any{}
 		}
 		if ackFailed == nil {
 			ackFailed = []map[string]any{}
 		}
-		out["acked"] = acked
-		out["ack_sent"] = ackSent
-		out["ack_failed"] = ackFailed
+		out = &replyDelivery{send: res, acked: acked, ackSent: ackSent, ackFailed: ackFailed}
 		return nil
 	}
 
 	if open && c.Identity != nil {
-		if err := c.Identity.WithAckClaims(ctx, []*envelope.Envelope{e}, work); err != nil {
+		// A shared-mailbox claim becomes terminal on callback success. Keep
+		// partial delivery retryable and still return the per-route receipts.
+		incomplete := buserr.New("partial", "incomplete reply delivery")
+		err := c.Identity.WithAckClaims(ctx, []*envelope.Envelope{e}, func(held []*envelope.Envelope) error {
+			if err := work(held); err != nil {
+				return err
+			}
+			if len(out.send.Failed) > 0 || len(out.send.Receipts) == 0 {
+				return incomplete
+			}
+			return nil
+		})
+		if err != nil && err != incomplete {
 			return nil, err
 		}
 	} else {
 		if err := work([]*envelope.Envelope{e}); err != nil {
 			return nil, err
 		}
+	}
+	if out == nil {
+		return nil, buserr.New("claimed_elsewhere", "another session is handling this message")
 	}
 	return out, nil
 }
@@ -507,6 +561,21 @@ func (c *Context) Ack(ctx context.Context, opts AckOptions) (map[string]any, err
 		}
 	}
 
+	result, err := c.acknowledgeItems(ctx, chosen, "accepted", opts.NoReply)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"acked": result.acked, "failed": result.failed}, nil
+}
+
+type acknowledgment struct {
+	acked  []string
+	failed []map[string]any
+}
+
+// Both native and SPI acknowledgments take the same signed claim before
+// committing a terminal disposition or dispatching a requested receipt.
+func (c *Context) acknowledgeItems(ctx context.Context, chosen []router.InboxItem, how string, noReply bool) (*acknowledgment, error) {
 	envs := make([]*envelope.Envelope, 0, len(chosen))
 	byID := make(map[string]router.InboxItem, len(chosen))
 	for _, m := range chosen {
@@ -523,15 +592,21 @@ func (c *Context) Ack(ctx context.Context, opts AckOptions) (map[string]any, err
 			if it, ok := byID[e.ID]; ok {
 				heldItems = append(heldItems, it)
 			}
-			if !opts.NoReply && e.Needs == "ack" {
-				_ = QueueAck(ctx, c.Router, e)
+			if !noReply && e.Needs == "ack" {
+				if err := QueueAck(ctx, c.Router, e); err != nil {
+					return err
+				}
 			}
 			acked = append(acked, e.ID)
 		}
-		if len(held) > 0 && !opts.NoReply {
-			_, ackFailed, _ = FlushAcks(ctx, c.Router)
+		if len(held) > 0 && !noReply {
+			var err error
+			_, ackFailed, err = FlushAcks(ctx, c.Router)
+			if err != nil {
+				return err
+			}
 		}
-		return c.Router.MarkHandled(ctx, heldItems, "accepted")
+		return c.Router.MarkHandled(ctx, heldItems, how)
 	}
 
 	if c.Identity != nil && len(envs) > 0 {
@@ -547,7 +622,7 @@ func (c *Context) Ack(ctx context.Context, opts AckOptions) (map[string]any, err
 	if ackFailed == nil {
 		ackFailed = []map[string]any{}
 	}
-	return map[string]any{"acked": acked, "failed": ackFailed}, nil
+	return &acknowledgment{acked: acked, failed: ackFailed}, nil
 }
 
 // Threads summarizes inbound+outbox message threads and unhandled counts.
@@ -1337,7 +1412,7 @@ func CheckExtensionHealth(ctx context.Context, cfg *config.Config, env map[strin
 				allOK := true
 				merged := map[string]any{}
 				if len(extCfg) > 0 {
-					if sh, _, shErr := CreateStaticExtensionHostFaultIsolated(ctx, cfg, env, sess, proto, evBus, pool); shErr == nil {
+					if sh, _, shErr := CreateStaticExtensionHostFaultIsolated(ctx, cfg, env, sess, proto, evBus, pool, nil); shErr == nil {
 						if rep, hErr := sh.Health(ctx); hErr == nil {
 							if rOK, _ := rep["ok"].(bool); !rOK {
 								allOK = false
@@ -1578,7 +1653,7 @@ func ReplayExtensionDeadLetters(ctx context.Context, cfg *config.Config, env map
 
 // CreateExtensionHostWithPool builds ExtensionHost reusing an optional pooled NATS connection.
 func CreateExtensionHostWithPool(ctx context.Context, cfg *config.Config, env map[string]string, sess *identity.Session, proto *protocol.Runtime, evBus *events.BusEventBus, pool *natsutil.ConnectionPool, nameFilter string) (*extensions.ExtensionHost, error) {
-	host, _, err := buildExtensionHost(ctx, cfg, env, sess, proto, evBus, pool, nameFilter, false, true)
+	host, _, err := buildExtensionHost(ctx, cfg, env, sess, proto, evBus, pool, nameFilter, false, true, nil)
 	return host, err
 }
 
@@ -1587,16 +1662,16 @@ func CreateExtensionHostWithPool(ctx context.Context, cfg *config.Config, env ma
 // returned failed map so one broken or runtime-incompatible extension never prevents healthy
 // extensions or the Messaging Authority from starting.
 func CreateExtensionHostFaultIsolated(ctx context.Context, cfg *config.Config, env map[string]string, sess *identity.Session, proto *protocol.Runtime, evBus *events.BusEventBus, pool *natsutil.ConnectionPool) (*extensions.ExtensionHost, map[string]string, error) {
-	return buildExtensionHost(ctx, cfg, env, sess, proto, evBus, pool, "", true, true)
+	return buildExtensionHost(ctx, cfg, env, sess, proto, evBus, pool, "", true, true, nil)
 }
 
 // CreateStaticExtensionHostFaultIsolated builds a fault-isolated ExtensionHost containing ONLY
 // static `config.json` extensions (used when JetStream packages are managed live by ExtensionSupervisor).
-func CreateStaticExtensionHostFaultIsolated(ctx context.Context, cfg *config.Config, env map[string]string, sess *identity.Session, proto *protocol.Runtime, evBus *events.BusEventBus, pool *natsutil.ConnectionPool) (*extensions.ExtensionHost, map[string]string, error) {
-	return buildExtensionHost(ctx, cfg, env, sess, proto, evBus, pool, "", true, false)
+func CreateStaticExtensionHostFaultIsolated(ctx context.Context, cfg *config.Config, env map[string]string, sess *identity.Session, proto *protocol.Runtime, evBus *events.BusEventBus, pool *natsutil.ConnectionPool, dir identity.Directory) (*extensions.ExtensionHost, map[string]string, error) {
+	return buildExtensionHost(ctx, cfg, env, sess, proto, evBus, pool, "", true, false, dir)
 }
 
-func buildExtensionHost(ctx context.Context, cfg *config.Config, env map[string]string, sess *identity.Session, proto *protocol.Runtime, evBus *events.BusEventBus, pool *natsutil.ConnectionPool, nameFilter string, faultIsolate, includePackages bool) (*extensions.ExtensionHost, map[string]string, error) {
+func buildExtensionHost(ctx context.Context, cfg *config.Config, env map[string]string, sess *identity.Session, proto *protocol.Runtime, evBus *events.BusEventBus, pool *natsutil.ConnectionPool, nameFilter string, faultIsolate, includePackages bool, dir identity.Directory) (*extensions.ExtensionHost, map[string]string, error) {
 	extCfg, _ := cfg.Raw["extensions"].(map[string]any)
 	var src extensions.EventSource
 	if natsName, cc, ok := FindNatsAdapterConfig(cfg); ok {
@@ -1676,6 +1751,12 @@ func buildExtensionHost(ctx context.Context, cfg *config.Config, env map[string]
 	for _, n := range names {
 		rawCfg, _ := extCfg[n].(map[string]any)
 		ext, err := extensions.CreateExtension(n, rawCfg, extensions.FactoryDeps{
+			VerifyEnvelope: func(e *envelope.Envelope) bool {
+				if sess != nil {
+					return sess.VerifyEnvelope(e)
+				}
+				return identity.VerifyDirectoryEnvelope(ctx, dir, e)
+			},
 			Agent:  cfg.Agent(),
 			Admins: admins,
 			Env:    env,

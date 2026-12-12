@@ -20,6 +20,25 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Verify the release version and reject unrelated tags
+        run: |
+          bash scripts/check-release-tag.sh "v$(jq -er .version plugins/agent-bus/.claude-plugin/plugin.json)"
+          if bash scripts/check-release-tag.sh v0.0.0; then
+            echo "::error::The binary release guard accepted an unrelated tag."
+            exit 1
+          fi
+      - name: Review pinned Harness SPI capabilities
+        run: node scripts/review-spi.mjs
+      - name: Compare published Harness SPI capabilities
+        shell: bash
+        run: |
+          index="$RUNNER_TEMP/harness-spi-index.json"
+          if curl -fsS --proto '=https' --max-time 12 --max-filesize 4194304 \
+            https://harness-spi.helms.ai/v0.1/contracts/index.json -o "$index"; then
+            node scripts/review-spi.mjs --index "$index" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Published SPI catalog unavailable. Offline checks completed."
+          fi
       - name: Install nats-server for NATS integration tests
         run: |
           NATS_VER=v2.15.3
@@ -39,6 +58,11 @@ jobs:
         run: go run github.com/bufbuild/buf/cmd/buf@v1.76.0 lint
       - name: Run full Node test suite (including NATS and v2 plugin tests)
         run: AGENT_BUS_NATS_SERVER=$(which nats-server) npm test
+      - name: Exercise invited profiles and message recovery across isolated Docker clients
+        timeout-minutes: 7
+        run: |
+          AGENT_BUS_NATS_SERVER=$(which nats-server) go test -race -tags messagingbench -count=1 -v \
+            ./scripts/bench-messaging -args -samples=3 -wiretap
       - name: Run full Go test suite with race detector
         run: AGENT_BUS_NATS_SERVER=$(which nats-server) go test -race -count=1 ./...
       - run: npm install -g @anthropic-ai/claude-code@2.1.339
