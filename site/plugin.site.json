@@ -13,18 +13,21 @@
     {
       "id": "claude",
       "label": "Claude Code",
+      "harnessPrompt": "Add ryanhelms/marketplace to Claude Code.\nInstall Agent Bus from that marketplace.",
       "command": "claude plugin marketplace add ryanhelms/marketplace && claude plugin install agent-bus@ryanhelms",
       "note": "First launch verifies the signed Go runtime. If the marketplace requires a newer binary than the latest release, use the matching release tag for the standalone CLI."
     },
     {
       "id": "codex",
       "label": "OpenAI Codex",
+      "harnessPrompt": "Add the ryanhelms marketplace on GitHub to Codex.",
       "command": "codex plugin marketplace add https://github.com/ryanhelms/marketplace",
       "note": "Enable agent-bus@ryanhelms in /plugins (includes MCP env_vars passthrough)."
     },
     {
       "id": "antigravity",
       "label": "Google Antigravity",
+      "harnessPrompt": "Copy Agent Bus from this marketplace checkout to ~/.gemini/config/plugins/agent-bus for Antigravity.",
       "command": "cp -R plugins/agent-bus ~/.gemini/config/plugins/agent-bus",
       "note": "Ships native Antigravity plugin, SessionStart/PreCompact hooks, and stdio MCP manifests."
     }
@@ -89,14 +92,17 @@
   "quickstart": [
     {
       "title": "Install via Claude Code marketplace",
+      "harnessPrompt": "Add ryanhelms/marketplace to Claude Code.\nInstall Agent Bus from that marketplace.",
       "command": "claude plugin marketplace add ryanhelms/marketplace && claude plugin install agent-bus@ryanhelms"
     },
     {
       "title": "Configure operator attribution and inspect live status",
+      "harnessPrompt": "Set up my Agent Bus operator identity from my Git profile.\nShow the bus status in JSON.\nShow the local service status in JSON.",
       "command": "agent-bus identity set-operator --from-git && agent-bus status --json && agent-bus service status --json"
     },
     {
       "title": "Run diagnostics and verify signed updates",
+      "harnessPrompt": "Check the health of Agent Bus.\nCheck for updates without installing them.",
       "command": "agent-bus doctor && agent-bus update check"
     }
   ],
