@@ -5,9 +5,9 @@ description: Single-binary Go v2.3 module boundaries, pure-Go crypto and TLS, ty
 status: stable
 tags: [architecture, go, runtime, crypto, protobuf, mcp, plugin, supervisor, v2.5]
 generated:
-  by: antigravity/2.9.0
-  at: "2026-12-11T13:30:00Z"
-stale_after: "2027-06-10T00:00:00Z"
+  by: process:codex
+  at: "2026-12-12T16:21:45Z"
+stale_after: "2027-06-12T16:21:45Z"
 ---
 
 # Agent Bus Go v2 Runtime Architecture (`v2.9.0`)
@@ -78,5 +78,24 @@ Every pull request and push to `main` passes these automated checks (`.github/wo
 4. **Full Node + Go race test suites against live `nats-server`:** `AGENT_BUS_NATS_SERVER=$(which nats-server) npm test` and `AGENT_BUS_NATS_SERVER=$(which nats-server) go test -race -count=1 ./...`.
 5. **Strict multi-plugin validation:** `claude plugin validate --strict` on both the staged legacy root output (`vendor.json`) and `plugins/agent-bus`.
 6. **Documentation & rulebook CI gates:** `validate-deploy-config.mjs` (OKF 0.2 conformance + loose-doc hygiene), `.rules/sync.mjs --check`, and Vite static build verification of `agent-bus.helms.ai`.
+
+### Maintaining the documentation site
+
+The static site in `site/` uses the shared Helms design system. `@ryanhelms/tokens` supplies the light and dark themes. `@ryanhelms/ui` supplies the page components and local WOFF2 files for Space Grotesk, Geist and Geist Mono. Vite bundles the fonts and their licenses with the site. `@ryanhelms/docs` builds the searchable `/docs` browser from this OKF bundle and the read-only skills and commands in `plugins/agent-bus/`.
+
+The default page keeps the install tabs and [Extension Marketplace](https://agent-bus.helms.ai/marketplace) links. A site can opt into guide navigation and search by passing a `GuideExtension` to `App`. The [portable console](web-ui.md) has its own build in `ui/`.
+
+To preview dependency updates, use a GitHub Packages session with read access and run these commands from the repository root.
+
+```sh
+cd site
+npm run sync:deps -- --dry-run
+```
+
+In `site/deploy.config.json`, `orgDeps.dirs` limits the preview to `site/package.json`. The dry run leaves the manifest and lockfile unchanged. When applying updates, the synchronizer resolves every eligible package before writing the manifest. If a lookup fails or returns an invalid version, check GitHub Packages read access and retry.
+
+The `sync-ryanhelms-deps` workflow checks `site/` on package notifications, daily at 07:00 UTC and on manual runs. Regenerating the workflow preserves `orgDeps.dirs` and `orgDeps.commitMode` from `site/deploy.config.json`.
+
+With `orgDeps.commitMode` set to `direct`, the workflow pushes updates to `main` only if installation, type checking, tests and the build all pass and GitHub issues an App token. If verification fails or the token is unavailable, the workflow opens or updates a pull request for review.
 
 See also [Agent Bus Overview](../getting-started/overview.md), [Typed Protobuf v2 Wire Protocol](../protocol/wire-protocol-v2.md), [Service Lifecycle, Setup & Security](../backbone/service-and-security.md), [Extending Agent Bus](extending.md), and [CLI, MCP & Slash Commands Reference](../reference/cli-and-mcp.md).
