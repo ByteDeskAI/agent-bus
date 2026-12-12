@@ -1,3 +1,4 @@
+import { destinationName, namespaceHref } from '../domain/namespaces';
 import { mentionReads } from '../state/mentionReads';
 import { roomAudience } from '../../server/attention';
 import { mentionMembers } from '../domain/mentions';
@@ -36,6 +37,7 @@ import { Composer, EMPTY_DRAFT, type ComposerOutcome, type ComposerSubmitPayload
 import { Feed } from '../organisms/Feed';
 import {
   actingOperatorSignal,
+  clearDraft,
   composerNoticesSignal,
   draftsSignal,
   ensureSentenceLimit,
@@ -46,6 +48,7 @@ import {
   modeSignal,
   refreshSnapshot,
   openMessageThread,
+  pushToast,
   replyTargetIdSignal,
   routeSignal,
   runOperatorAction,
@@ -61,6 +64,10 @@ interface PendingSubmission {
   readonly id: string;
   readonly intent: string;
 }
+
+// Retry keys live as long as the draft, including through a namespace switch.
+// A new intent or a confirmed submission replaces its key.
+const submissions = new Map<string, PendingSubmission>();
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent);
 
@@ -89,7 +96,8 @@ export function ConversationPage(): JSX.Element {
 
   const idByAddr = new Map<string, IdentityRecord>(identities.map((i) => [i.address, i]));
   const scope = route.trace;
-  const scopeKey = scopeKeyOf(scope);
+  const destination = snap ? destinationName(snap.status) : '';
+  const scopeKey = JSON.stringify([snap?.status.connectionId, snap?.status.namespace, selfIdentity, scopeKeyOf(scope)]);
   const threadFilter = route.params['thread'] ?? '';
   const needsOnly = route.params['filter'] === 'needs';
 
@@ -158,11 +166,11 @@ export function ConversationPage(): JSX.Element {
 
   const messageJump = messageJumpSignal.value;
   useEffect(() => {
-    if (!messageJump) return;
+    if (!messageJump || !snap?.ready || !snap.connected) return;
     messageJumpSignal.value = null;
     jumpTo(messageJump);
     document.querySelector<HTMLElement>('.ck-feed')?.focus({ preventScroll: true });
-  }, [messageJump]);
+  }, [messageJump, snap?.ready, snap?.connected]);
 
   const activeRoom = scope.kind === 'room' ? rooms.find((r) => r.name === scope.name) ?? null : null;
   const directIdentity =
@@ -190,7 +198,7 @@ export function ConversationPage(): JSX.Element {
       </>
     );
     introTitle = `#${scope.name}`;
-    subtitle = activeRoom?.state === 'archived' ? 'Archived room' : activeRoom?.purpose;
+    subtitle = [destination, activeRoom?.state === 'archived' ? 'Archived room' : activeRoom?.purpose].filter(Boolean).join(' · ');
   } else if (scope.kind === 'direct') {
     const label = directIdentity?.alias ?? actorLabels.get(scope.peer) ?? scope.peer;
     const kind = directIdentity?.actorKind ?? 'agent';
@@ -270,7 +278,7 @@ export function ConversationPage(): JSX.Element {
         <span>{presence ?? 'Room details'}</span>
       </button>
       {activeRoom.state === 'open' && (
-        <a className="ck-mini ab-add" href={`#/enrollment?room=${encodeURIComponent(activeRoom.name)}`}>
+        <a className="ck-mini ab-add" href={namespaceHref(`#/enrollment?room=${encodeURIComponent(activeRoom.name)}`, route.connectionId)}>
           <Icon name="invite" />Invite
         </a>
       )}
@@ -373,22 +381,42 @@ export function ConversationPage(): JSX.Element {
 
   /* ---------- composer ---------- */
   const replyEnv = replyTargetId ? envById.get(replyTargetId) ?? null : null;
+  const replyKey = (id: string): string => JSON.stringify([scopeKey, 'reply', id]);
+  const draftKey = replyEnv ? replyKey(replyEnv.id) : scopeKey;
+  const attachAnswer = (id: string): void => {
+    // Only this explicit selection moves unlinked text into a reply draft.
+    // An existing private reply must never reappear in the room composer.
+    const draft = drafts[scopeKey];
+    const key = replyKey(id);
+    if (draft && !drafts[key]?.body) {
+      saveDraft(key, { ...EMPTY_DRAFT, marker: 'ANSWER', body: draft.body });
+      clearDraft(scopeKey);
+    } else if (draft?.body) {
+      pushToast('This question already has a draft. Your unlinked text stays in the composer when you cancel the reply.');
+    }
+    replyTargetIdSignal.value = id;
+  };
   const targetRoom = replyEnv ? rooms.find((r) => r.name === roomAudience(replyEnv)) ?? null : activeRoom;
   const roomArchived = targetRoom?.state === 'archived';
   const placeholder =
     scope.kind === 'room' ? `Send to #${scope.name}` : scope.kind === 'direct' ? `Send to ${introTitle}` : 'Write an envelope';
   const defaultTo = scope.kind === 'room' ? scope.name : scope.kind === 'direct' ? scope.peer : '';
 
-  const submission = useRef<PendingSubmission | null>(null);
   const handleSend = async (payload: ComposerSubmitPayload): Promise<ComposerOutcome> => {
     // Keep the ID when a response was lost. A changed intent or a completed
     // submission starts a new message, even if the text happens to match.
-    const intent = JSON.stringify([selfIdentity, payload]);
-    if (submission.current?.intent !== intent) {
-      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('');
-      submission.current = { intent, id };
+    if (snapshotSignal.value?.status.connectionId !== snap?.status.connectionId ||
+      snapshotSignal.value?.status.identity !== selfIdentity) {
+      return { ok: false, error: 'The active mailbox changed.' };
     }
-    const submissionId = submission.current.id;
+    const intent = JSON.stringify(payload);
+    let pending = submissions.get(draftKey);
+    if (pending?.intent !== intent) {
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('');
+      pending = { intent, id };
+      submissions.set(draftKey, pending);
+    }
+    const submissionId = pending.id;
     const result = payload.kind === 'reply'
       ? await runOperatorAction(
           'reply',
@@ -411,7 +439,7 @@ export function ConversationPage(): JSX.Element {
           },
           { failure: 'The envelope was not sent' },
         );
-    if (result.ok && submission.current?.id === submissionId) submission.current = null;
+    if (result.ok && submissions.get(draftKey)?.id === submissionId) submissions.delete(draftKey);
     return result;
   };
 
@@ -422,19 +450,21 @@ export function ConversationPage(): JSX.Element {
     </p>
   ) : (
     <Composer
-      scopeKey={scopeKey}
+      key={draftKey}
+      scopeKey={draftKey}
+      destination={destination}
       placeholder={placeholder}
       defaultTo={defaultTo}
       room={scope.kind === 'room' ? scope.name : null}
       markers={snap?.protocol.head?.markers ?? []}
       members={mentionMembers(targetRoom, identities, selfIdentity)}
       self={selfIdentity}
-      draft={drafts[scopeKey] ?? EMPTY_DRAFT}
+      draft={drafts[draftKey] ?? EMPTY_DRAFT}
       answerTargets={scoped
         .filter((env) => (!threadFilter || env.thread === threadFilter)
           && expectedHere(env) && waitsForAnswer(env, openSet, answers))
         .map((env) => ({ envelope: env, displayName: labelOf(env), waiting: true }))}
-      onAttachAnswer={(id) => { replyTargetIdSignal.value = id; }}
+      onAttachAnswer={attachAnswer}
       replyingTo={
         replyEnv ? { envelope: replyEnv, displayName: labelOf(replyEnv), waiting: expectedHere(replyEnv) && waitsForAnswer(replyEnv, openSet, answers) } : null
       }
@@ -442,7 +472,7 @@ export function ConversationPage(): JSX.Element {
       sentenceLimitFromConfig={limitFromConfig !== null}
       notices={notices}
       isMac={IS_MAC}
-      onDraftChange={(d) => saveDraft(scopeKey, d)}
+      onDraftChange={(d) => saveDraft(draftKey, d)}
       onClearReply={() => {
         replyTargetIdSignal.value = null;
       }}
