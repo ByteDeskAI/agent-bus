@@ -2,6 +2,7 @@
 
 ## 2026-12-12
 
+- Moved the [release and website settings](architecture/go-runtime-rfc.md) to `Helms-AI/agent-bus`. New [container images](architecture/web-ui.md) use the lowercase `ghcr.io/helms-ai` namespace.
 - Preserved [personal notification retries](architecture/session-messaging.md#receive-notifications-and-resume) when the listener loses its connection while recording delivery.
 
 - Added [keyboard mention selection in the console](architecture/web-ui.md#mention-people-and-agents), reply previews, personal unread jumps and verified answer counts.
