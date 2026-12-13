@@ -2107,5 +2107,88 @@
     "harnessPrompt": "Run Agent Bus health checks.",
     "command": "agent-bus doctor",
     "mcp": "{\"name\":\"doctor\",\"arguments\":{}}"
+  },
+  "agent-bus extension health": {
+    "harnessPrompt": "Check the health of all configured Agent Bus extensions.",
+    "command": "agent-bus extension health",
+    "mcp": "{\"name\":\"extension_health\",\"arguments\":{}}"
+  },
+  "agent-bus nats grants --role <agent|authority|extension|mailbox|directory|reactions|supervisor>": {
+    "harnessPrompt": "Show the NATS permissions needed by Alice’s agent.",
+    "command": "agent-bus nats grants --role agent --agent alice",
+    "mcp": "{\"name\":\"nats_grants\",\"arguments\":{\"role\":\"agent\",\"agent\":\"alice\"}}"
+  },
+  "agent-bus room update <room> --clear-refs": {
+    "harnessPrompt": "Remove all reference links from the review room, leaving its purpose and subject unchanged.",
+    "command": "agent-bus room update review --clear-refs",
+    "mcp": "{\"name\":\"room_update\",\"arguments\":{\"room\":\"review\",\"clear_refs\":true}}"
+  },
+  "agent-bus spi <exec|serve|register|unregister|status>": {
+    "harnessPrompt": "Show Agent Bus provider registrations as JSON.",
+    "command": "agent-bus spi status --json"
+  },
+  "docker run --read-only": {
+    "harnessPrompt": "Start the Agent Bus web UI container from the image I specify with a read-only root filesystem.",
+    "command": "docker run --read-only \"<image>\""
+  },
+  "extension dlq": {
+    "harnessPrompt": "List the failed deliveries for my selected extension.",
+    "command": "agent-bus extension dlq list \"<extension>\"",
+    "mcp": "{\"name\":\"extension_dlq\",\"arguments\":{\"action\":\"list\",\"name\":\"<extension>\"}}"
+  },
+  "extension health": {
+    "harnessPrompt": "Check the health of all configured Agent Bus extensions.",
+    "command": "agent-bus extension health",
+    "mcp": "{\"name\":\"extension_health\",\"arguments\":{}}"
+  },
+  "extension install|installed|upgrade|uninstall|enable|disable": {
+    "harnessPrompt": "List installed extension packages.",
+    "command": "agent-bus extension installed",
+    "mcp": "{\"name\":\"extension_installed\",\"arguments\":{}}"
+  },
+  "extension pause/resume": {
+    "harnessPrompt": "Pause deliveries for the selected Agent Bus extension.",
+    "command": "agent-bus extension pause \"<extension>\"",
+    "mcp": "{\"name\":\"extension_pause\",\"arguments\":{\"name\":\"<extension>\"}}"
+  },
+  "extension supervisor|restart|unquarantine|logs|config": {
+    "harnessPrompt": "Show me the state of the extension supervisor.",
+    "command": "agent-bus extension supervisor",
+    "mcp": "{\"name\":\"extension_supervisor_status\",\"arguments\":{}}"
+  },
+  "identity set-operator": {
+    "harnessPrompt": "Set the operator name and handle I provide without sharing my email.",
+    "command": "agent-bus identity set-operator --name \"<name>\" --handle \"<handle>\"",
+    "mcp": "{\"name\":\"identity_set_operator\",\"arguments\":{\"name\":\"<name>\",\"handle\":\"<handle>\"}}"
+  },
+  "npm run sync:deps -- --dry-run": "From the site directory, preview dependency updates without changing the manifests.",
+  "records list --status pending": {
+    "harnessPrompt": "List pending Agent Bus records, including any with expired leases.",
+    "command": "agent-bus records list --status pending",
+    "mcp": "{\"name\":\"records\",\"arguments\":{\"action\":\"list\",\"status\":\"pending\"}}"
+  },
+  "resume <adapter|ALL>": {
+    "harnessPrompt": "Resume the local adapter for this Agent Bus session.",
+    "command": "agent-bus resume local",
+    "mcp": "{\"name\":\"adapter_resume\",\"arguments\":{\"adapter\":\"local\"}}"
+  },
+  "room update": {
+    "harnessPrompt": "Update the review room with the purpose, subject and reference link I provide.",
+    "command": "agent-bus room update review --purpose \"<purpose>\" --subject \"<subject>\" --ref \"<reference-url>\"",
+    "mcp": "{\"name\":\"room_update\",\"arguments\":{\"room\":\"review\",\"purpose\":\"<purpose>\",\"subject\":\"<subject>\",\"refs\":[\"<reference-url>\"]}}"
+  },
+  "room update --clear-refs": {
+    "harnessPrompt": "Remove all reference links from the review room, leaving its purpose and subject unchanged.",
+    "command": "agent-bus room update review --clear-refs",
+    "mcp": "{\"name\":\"room_update\",\"arguments\":{\"room\":\"review\",\"clear_refs\":true}}"
+  },
+  "room viewers": {
+    "harnessPrompt": "List the operators currently viewing the review room.",
+    "command": "agent-bus room viewers review",
+    "mcp": "{\"name\":\"room_viewers\",\"arguments\":{\"room\":\"review\"}}"
+  },
+  "status --json": {
+    "harnessPrompt": "Show Agent Bus status in JSON, including paused adapters.",
+    "command": "agent-bus status --json"
   }
 }
