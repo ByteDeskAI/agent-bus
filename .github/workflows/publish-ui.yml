@@ -41,7 +41,7 @@ jobs:
       - name: Verify UI typecheck and tests
         working-directory: ui
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN || github.token }}
+          NODE_AUTH_TOKEN: ${{ github.token }}
         run: npm ci && npm run typecheck && npm test
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
@@ -84,7 +84,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           secrets: |
-            npm_token=${{ secrets.PACKAGES_READ_TOKEN || github.token }}
+            npm_token=${{ github.token }}
           build-args: |
             AGENT_BUS_IMAGE=${{ steps.meta.outputs.bus_ref }}
           tags: ${{ steps.meta.outputs.tags }}

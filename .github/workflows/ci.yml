@@ -95,7 +95,7 @@ jobs:
       packages: read
     env:
       # @helms-ai/tokens and @helms-ai/ui come from GitHub Packages (ui/.npmrc).
-      NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN || github.token }}
+      NODE_AUTH_TOKEN: ${{ github.token }}
     defaults:
       run:
         working-directory: ui
