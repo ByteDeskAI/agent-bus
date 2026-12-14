@@ -95,7 +95,7 @@ jobs:
           VITE_BUILD_DATE: ${{ steps.meta.outputs.built_at }}
         run: |
           npm run typecheck
-          npm test
+          npm test -- --coverage
           npm run build
 
       - name: Verify built dist/version.json and OKF docs endpoints

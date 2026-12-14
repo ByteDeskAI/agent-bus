@@ -23,11 +23,11 @@
     "deploy": "npm run validate:deploy && npm run build && wrangler deploy"
   },
   "dependencies": {
+    "@helms-ai/docs": "^0.3.3",
     "@helms-ai/tokens": "^0.15.3",
     "@helms-ai/ui": "^0.19.5",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "@helms-ai/docs": "^0.3.3"
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.6.3",
@@ -36,6 +36,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "4.1.12",
     "jsdom": "^26.1.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.2",
