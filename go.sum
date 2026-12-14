@@ -1,3 +1,5 @@
+github.com/Helms-AI/mcp-kit-go v0.1.0 h1:R+UItfsXVBdIyhiiTEs3URGPgE6KKM4P2wN02bjL0ts=
+github.com/Helms-AI/mcp-kit-go v0.1.0/go.mod h1:cWB46v1zOM+1k63VsC9CECktcOby564RW9DBIRIhlGo=
 github.com/antithesishq/antithesis-sdk-go v0.9.0-default-no-op h1:TfLnk/It42eZEgaWL/e+xBKBAhX9ru4mRn2+0Xeukmc=
 github.com/antithesishq/antithesis-sdk-go v0.9.0-default-no-op/go.mod h1:FQyySiasQQM8735Ddel3MRojmy4dA1IqCeyJ5jmPMbI=
 github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=
