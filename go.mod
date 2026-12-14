@@ -3,6 +3,7 @@ module github.com/Helms-AI/agent-bus
 go 1.27.3
 
 require (
+	github.com/Helms-AI/mcp-kit-go v0.1.0
 	github.com/kardianos/service v1.3.0
 	github.com/nats-io/nats-server/v2 v2.15.3
 	github.com/nats-io/nats.go v1.56.0

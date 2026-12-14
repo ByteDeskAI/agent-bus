@@ -2,6 +2,8 @@
 
 ## 2026-12-14
 
+- Adopted `github.com/Helms-AI/mcp-kit-go v0.1.0` (`guards` read-only gating and `audit` hook), added the 105-operation `operations.spec.json` (`OperationSpec v1`) manifest, deprecated the legacy Node v1 CLI subprocess executor in `lib/mcp.mjs`, and added the 5-layer MCP conformance gate in [the Go MCP runtime](architecture/go-runtime-rfc.md#4-ci-verification-gates).
+
 - Released Agent Bus 2.14.1 with consistent [room topics](architecture/session-messaging.md#connect-an-operator-client), support for unlabelled protocol rules, and a JetStream shutdown fix.
 
 - Set the [CI coverage minimum](architecture/go-runtime-rfc.md#coverage-in-ci) to 80% per metric for Node, Go, and Console. Regression tests cover room subjects from live adapters and protocol rules in Markdown fences without a language tag.

@@ -1,0 +1,5034 @@
+{
+  "specVersion": "1.0.0",
+  "service": {
+    "name": "agent-bus",
+    "toolPrefix": "agent_bus",
+    "version": "2.14.1",
+    "description": "Single-binary Go inter-agent messaging bus with in-process MCP stdio server and NATS JetStream backbone."
+  },
+  "operations": [
+    {
+      "id": "identity.ensure",
+      "cli": {
+        "path": [
+          "identity",
+          "ensure"
+        ],
+        "summary": "Register or resume this host session and return its stable mailbox address."
+      },
+      "mcp": {
+        "name": "identity_ensure",
+        "title": "Identity Ensure",
+        "description": "Register or resume this host session and return its stable mailbox address. Optional metadata is strictly advisory display data and grants zero permissions."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor_kind": {
+            "description": "Actor kind for this session (default: agent; operator requires a configured operator identity).",
+            "enum": [
+              "agent",
+              "operator"
+            ],
+            "type": "string"
+          },
+          "clear_meta": {
+            "description": "Clear all advisory metadata attached to this session.",
+            "type": "boolean"
+          },
+          "metadata": {
+            "additionalProperties": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxProperties": 8,
+            "type": "object"
+          },
+          "presence": {
+            "description": "Optional session presence state.",
+            "enum": [
+              "active",
+              "viewing"
+            ],
+            "type": "string"
+          },
+          "viewing_room": {
+            "description": "Optional room currently observed in read-only viewing mode.",
+            "maxLength": 80,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "identity.set.operator",
+      "cli": {
+        "path": [
+          "identity",
+          "set-operator"
+        ],
+        "summary": "Configure or clear the trusted human operator identity (handle, display name, optional opt-in email) stored in user-local config, with optional git config inference."
+      },
+      "mcp": {
+        "name": "identity_set_operator",
+        "title": "Identity Set Operator",
+        "description": "Configure or clear the trusted human operator identity (handle, display name, optional opt-in email) stored in user-local config, with optional git config inference."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "clear": {
+            "description": "Remove configured operator identity from user config.",
+            "type": "boolean"
+          },
+          "email": {
+            "description": "Optional opt-in email address to share with peers.",
+            "maxLength": 254,
+            "minLength": 1,
+            "type": "string"
+          },
+          "from_git": {
+            "description": "Infer default name and handle from local git user.name/user.email.",
+            "type": "boolean"
+          },
+          "handle": {
+            "description": "Lowercase slug handle (^[a-z0-9][a-z0-9._-]{0,63}$).",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "Human display name (1..120 printable chars).",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "share_email": {
+            "description": "Explicitly opt in to sharing inferred git user.email with peers (default false).",
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "identity.set.presence",
+      "cli": {
+        "path": [
+          "identity",
+          "presence"
+        ],
+        "summary": "Update signed session presence (active or viewing) and optional read-only viewing_room."
+      },
+      "mcp": {
+        "name": "identity_set_presence",
+        "title": "Identity Set Presence",
+        "description": "Update signed session presence (active or viewing) and optional read-only viewing_room."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor_kind": {
+            "enum": [
+              "agent",
+              "operator"
+            ],
+            "type": "string"
+          },
+          "presence": {
+            "enum": [
+              "active",
+              "viewing"
+            ],
+            "type": "string"
+          },
+          "viewing_room": {
+            "description": "Room name being viewed (empty string clears viewing room).",
+            "maxLength": 80,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "identity.list",
+      "cli": {
+        "path": [
+          "identity",
+          "list"
+        ],
+        "summary": "List visible peer session mailboxes, optionally filtered by actor kind (agent/operator), operator handle, viewing room, repository slug, host, active lease, or advisory metadata."
+      },
+      "mcp": {
+        "name": "identity_list",
+        "title": "Identity List",
+        "description": "List visible peer session mailboxes, optionally filtered by actor kind (agent/operator), operator handle, viewing room, repository slug, host, active lease, or advisory metadata."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "actor_kind": {
+            "enum": [
+              "agent",
+              "operator"
+            ],
+            "type": "string"
+          },
+          "host": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxProperties": 8,
+            "type": "object"
+          },
+          "operator": {
+            "description": "Filter by human operator handle.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "repo": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "viewing_room": {
+            "description": "Filter by observed room name.",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "identity.lookup",
+      "cli": {
+        "path": [
+          "identity",
+          "lookup"
+        ],
+        "summary": "Resolve one authorized address or alias."
+      },
+      "mcp": {
+        "name": "identity_lookup",
+        "title": "Identity Lookup",
+        "description": "Resolve one authorized address or alias. Ambiguous aliases require a full address."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "identity.rename",
+      "cli": {
+        "path": [
+          "identity",
+          "rename"
+        ],
+        "summary": "Change this session’s display alias while retaining its established address and mailbox."
+      },
+      "mcp": {
+        "name": "identity_rename",
+        "title": "Identity Rename",
+        "description": "Change this session’s display alias while retaining its established address and mailbox."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "identity.join",
+      "cli": {
+        "path": [
+          "identity",
+          "join"
+        ],
+        "summary": "Explicitly join an authorized shared mailbox."
+      },
+      "mcp": {
+        "name": "identity_join",
+        "title": "Identity Join",
+        "description": "Explicitly join an authorized shared mailbox."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "identity.takeover",
+      "cli": {
+        "path": [
+          "identity",
+          "takeover"
+        ],
+        "summary": "Transfer the writable lease to this connection for the session whose binding it holds."
+      },
+      "mcp": {
+        "name": "identity_takeover",
+        "title": "Identity Takeover",
+        "description": "Transfer the writable lease to this connection for the session whose binding it holds."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "protocol.show",
+      "cli": {
+        "path": [
+          "protocol",
+          "show"
+        ],
+        "summary": "Read the active verified revision, enforceable rules and written instructions into this session."
+      },
+      "mcp": {
+        "name": "protocol_show",
+        "title": "Protocol Show",
+        "description": "Read the active verified revision, enforceable rules and written instructions into this session."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "protocol.reload",
+      "cli": {
+        "path": [
+          "protocol",
+          "reload"
+        ],
+        "summary": "Reload the current protocol into this session and record delivery of its written instructions."
+      },
+      "mcp": {
+        "name": "protocol_reload",
+        "title": "Protocol Reload",
+        "description": "Reload the current protocol into this session and record delivery of its written instructions."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "protocol.versions",
+      "cli": {
+        "path": [
+          "protocol",
+          "versions"
+        ],
+        "summary": "List the signed protocol history, newest activation first."
+      },
+      "mcp": {
+        "name": "protocol_versions",
+        "title": "Protocol Versions",
+        "description": "List the signed protocol history, newest activation first."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "protocol.export",
+      "cli": {
+        "path": [
+          "protocol",
+          "export"
+        ],
+        "summary": "Render the active revision as markdown for a backup copy using a registered protocol source (default: confluence)."
+      },
+      "mcp": {
+        "name": "protocol_export",
+        "title": "Protocol Export",
+        "description": "Render the active revision as markdown for a backup copy using a registered protocol source (default: confluence). Returns the markdown; nothing is written."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "description": "Protocol source type (default: confluence).",
+            "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "protocol.init",
+      "cli": {
+        "path": [
+          "protocol",
+          "init"
+        ],
+        "summary": "Initialize the local publisher signing keys and return their paths and public fingerprint."
+      },
+      "mcp": {
+        "name": "protocol_init",
+        "title": "Protocol Init",
+        "description": "Initialize the local publisher signing keys and return their paths and public fingerprint."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "protocol.status",
+      "cli": {
+        "path": [
+          "protocol",
+          "status"
+        ],
+        "summary": "Show the active and staged revisions."
+      },
+      "mcp": {
+        "name": "protocol_status",
+        "title": "Protocol Status",
+        "description": "Show the active and staged revisions. Include signed session receipts when agents is true."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "description": "Include per-session delivery receipts and coverage.",
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "protocol.compile",
+      "cli": {
+        "path": [
+          "protocol",
+          "compile"
+        ],
+        "summary": "Build and validate a bundle from markdown content this session has already read (supports registered protocol sources such as confluence or markdown)."
+      },
+      "mcp": {
+        "name": "protocol_compile",
+        "title": "Protocol Compile",
+        "description": "Build and validate a bundle from markdown content this session has already read (supports registered protocol sources such as confluence or markdown). Returns the bundle for protocol_publish. Nothing is published."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "bundle_id": {
+            "description": "Optional explicit protocol bundle id.",
+            "pattern": "^[a-z][a-z0-9.-]{0,63}$",
+            "type": "string"
+          },
+          "markdown": {
+            "description": "Protocol document markdown body.",
+            "maxLength": 262144,
+            "type": "string"
+          },
+          "page_id": {
+            "description": "Optional numeric page identifier.",
+            "pattern": "^[0-9]{1,24}$",
+            "type": "string"
+          },
+          "page_version": {
+            "description": "Source document version number.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "source": {
+            "description": "Protocol source type (default: confluence).",
+            "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+            "type": "string"
+          },
+          "title": {
+            "description": "Protocol document title.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "url": {
+            "description": "Source document URL or reference.",
+            "maxLength": 2048,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "markdown"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "protocol.validate",
+      "cli": {
+        "path": [
+          "protocol",
+          "validate"
+        ],
+        "summary": "Validate a proposed bundle without publishing it."
+      },
+      "mcp": {
+        "name": "protocol_validate",
+        "title": "Protocol Validate",
+        "description": "Validate a proposed bundle without publishing it."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "bundle": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "bundle"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "protocol.publish",
+      "cli": {
+        "path": [
+          "protocol",
+          "publish"
+        ],
+        "summary": "Validate, sign and publish a bundle if the active revision matches expected_revision."
+      },
+      "mcp": {
+        "name": "protocol_publish",
+        "title": "Protocol Publish",
+        "description": "Validate, sign and publish a bundle if the active revision matches expected_revision."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "bundle": {
+            "type": "object"
+          },
+          "expected_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bundle",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "protocol.switch",
+      "cli": {
+        "path": [
+          "protocol",
+          "switch"
+        ],
+        "summary": "Switch every agent that follows this protocol to the named routes (adapters each machine already has configured) or fleet wire_codec (auto, protobuf-v2, json-v1), or return to each machine's local routes/codec with clear / clear_wire."
+      },
+      "mcp": {
+        "name": "protocol_switch",
+        "title": "Protocol Switch",
+        "description": "Switch every agent that follows this protocol to the named routes (adapters each machine already has configured) or fleet wire_codec (auto, protobuf-v2, json-v1), or return to each machine's local routes/codec with clear / clear_wire. Needs the publisher key."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "clear": {
+            "description": "Clear protocol routes and return each machine to its own configured routes.",
+            "type": "boolean"
+          },
+          "clear_wire": {
+            "description": "Clear the protocol wire_codec directive and return each machine to its local wire_codec configuration.",
+            "type": "boolean"
+          },
+          "routes": {
+            "items": {
+              "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "wire_codec": {
+            "description": "Switch fleet-wide wire serialization codec via a signed protocol revision.",
+            "enum": [
+              "auto",
+              "protobuf-v2",
+              "json-v1"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "protocol.rollback",
+      "cli": {
+        "path": [
+          "protocol",
+          "rollback"
+        ],
+        "summary": "Reactivate an earlier verified bundle as a new signed revision."
+      },
+      "mcp": {
+        "name": "protocol_rollback",
+        "title": "Protocol Rollback",
+        "description": "Reactivate an earlier verified bundle as a new signed revision."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "protocol.resume",
+      "cli": {
+        "path": [
+          "protocol",
+          "resume"
+        ],
+        "summary": "Complete an interrupted signed publication after the messaging authorities recover."
+      },
+      "mcp": {
+        "name": "protocol_resume",
+        "title": "Protocol Resume",
+        "description": "Complete an interrupted signed publication after the messaging authorities recover."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "status",
+      "cli": {
+        "path": [
+          "status"
+        ],
+        "summary": "Show the active Agent Bus identity, routes, paused kill-switches, queue and workspace configuration."
+      },
+      "mcp": {
+        "name": "status",
+        "title": "Status",
+        "description": "Show the active Agent Bus identity, routes, paused kill-switches, queue and workspace configuration."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "no_register": {
+            "description": "Inspect bus status without registering or refreshing a peer directory session row.",
+            "type": "boolean"
+          },
+          "transport_only": {
+            "description": "Read transport identity, routing and pause status without optional inventory probes.",
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "service.status",
+      "cli": {
+        "path": [
+          "service",
+          "status"
+        ],
+        "summary": "Show the local agent-bus service health descriptor, NATS JetStream mode, and uptime metadata (read-only)."
+      },
+      "mcp": {
+        "name": "service_status",
+        "title": "Service Status",
+        "description": "Show the local agent-bus service health descriptor, NATS JetStream mode, and uptime metadata (read-only)."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "update.status",
+      "cli": {
+        "path": [
+          "update-status"
+        ],
+        "summary": "Show trusted binary update policy, ETag-cached check state, and compatibility metadata (read-only)."
+      },
+      "mcp": {
+        "name": "update_status",
+        "title": "Update Status",
+        "description": "Show trusted binary update policy, ETag-cached check state, and compatibility metadata (read-only)."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "inbox",
+      "cli": {
+        "path": [
+          "inbox"
+        ],
+        "summary": "Read authorized messages for the configured agent (control/actionable messages prioritized ahead of informational chatter)."
+      },
+      "mcp": {
+        "name": "inbox",
+        "title": "Inbox",
+        "description": "Read authorized messages for the configured agent (control/actionable messages prioritized ahead of informational chatter). An answer to a message you sent is closed once read; set peek to leave it open."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "description": "Include already handled messages.",
+            "type": "boolean"
+          },
+          "chronological": {
+            "description": "Return messages in chronological order instead of Control \u003e Actionable \u003e Info priority order.",
+            "type": "boolean"
+          },
+          "info_only": {
+            "description": "Return only informational messages.",
+            "type": "boolean"
+          },
+          "latest": {
+            "description": "Return the newest matching messages, preserving each route's delivery order and comparing route tails by envelope time. Requires peek and a positive limit. Fails on an incomplete read.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Maximum number of messages to return.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "markers": {
+            "description": "Filter messages by one or more uppercase marker names.",
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "mentioned_only": {
+            "description": "Only messages that mention this mailbox.",
+            "type": "boolean"
+          },
+          "metadata_only": {
+            "description": "Return metadata-only rows omitting message bodies.",
+            "type": "boolean"
+          },
+          "needs": {
+            "description": "Filter messages by requested response type.",
+            "enum": [
+              "none",
+              "ack",
+              "answer"
+            ],
+            "type": "string"
+          },
+          "peek": {
+            "description": "Inspect messages without auto-closing replies to your own sends.",
+            "type": "boolean"
+          },
+          "room": {
+            "description": "Filter messages by room name.",
+            "type": "string"
+          },
+          "thread": {
+            "description": "Filter messages by thread identifier.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "reply",
+      "cli": {
+        "path": [
+          "reply"
+        ],
+        "summary": "Post a threaded reply in ISO 24495-1:2023 Plain English (enforced: put the main point first, keep sentences \u003c=25 words, keep paragraphs \u003c=75 words or use '-' bullet lists, use everyday active-voice words with no bureaucratic jargon, and put raw JSON/logs in refs[] instead of body)."
+      },
+      "mcp": {
+        "name": "reply",
+        "title": "Reply",
+        "description": "Post a threaded reply in ISO 24495-1:2023 Plain English (enforced: put the main point first, keep sentences \u003c=25 words, keep paragraphs \u003c=75 words or use '-' bullet lists, use everyday active-voice words with no bureaucratic jargon, and put raw JSON/logs in refs[] instead of body). Preserves the same room/recipient, thread, and subject while setting reply_to so conversations stay grouped in a thread. Prefer reply over top-level send whenever answering or following up on an existing message (including your own prior message). Marker defaults to ANSWER unless specified; inbound originals are marked handled unless keep is set."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "description": "Reply message body formatted in ISO 24495-1:2023 Plain English (short sentences \u003c=25 words, short paragraphs \u003c=75 words or '-' bullets, plain words, clear next step).",
+            "type": "string"
+          },
+          "id": {
+            "description": "Message ID (or unique prefix) to answer or follow up on in-thread.",
+            "type": "string"
+          },
+          "keep": {
+            "description": "Leave the original message unhandled after replying.",
+            "type": "boolean"
+          },
+          "marker": {
+            "description": "Optional uppercase marker (defaults to ANSWER).",
+            "type": "string"
+          },
+          "mentions": {
+            "description": "Alert these verified room members in addition to @handles in the body. Mentions grant no authority.",
+            "items": {
+              "description": "Room member handle or mailbox.",
+              "pattern": "^@?[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+              "type": "string"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          "needs": {
+            "description": "Optional response expectation for the reply.",
+            "enum": [
+              "none",
+              "ack",
+              "answer"
+            ],
+            "type": "string"
+          },
+          "refs": {
+            "description": "Optional opaque Claim Check reference URIs.",
+            "items": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "responders": {
+            "description": "Mention these room members and request answers only from them. Implies needs=answer. Other members still see the post.",
+            "items": {
+              "description": "Room member handle or mailbox.",
+              "pattern": "^@?[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+              "type": "string"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          "submission_id": {
+            "description": "Optional idempotency key for safe retries.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "body"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "react",
+      "cli": {
+        "path": [
+          "react"
+        ],
+        "summary": "Add a Slack-style emoji reaction to a message by ID (or unique prefix) without creating inbox chatter or waking unread counters."
+      },
+      "mcp": {
+        "name": "react",
+        "title": "React",
+        "description": "Add a Slack-style emoji reaction to a message by ID (or unique prefix) without creating inbox chatter or waking unread counters. Use natively for lightweight signals: eyes (seen/reviewing), thumbsup (agree/confirm), white_check_mark (completed), rocket (shipped). Accepts shortcodes (thumbsup, :eyes:, +1) and Unicode emoji (👍, 👀, ✅, 🚀). Idempotent per actor."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "emoji": {
+            "description": "Slack shortcode (e.g. thumbsup, eyes, white_check_mark, rocket) or Unicode emoji (e.g. 👍).",
+            "type": "string"
+          },
+          "id": {
+            "description": "Target message ID (or unique prefix from inbox/outbox).",
+            "type": "string"
+          },
+          "room": {
+            "description": "Optional room name hint if the target message is not in local inbox/outbox.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "emoji"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "unreact",
+      "cli": {
+        "path": [
+          "unreact"
+        ],
+        "summary": "Remove your previous Slack-style emoji reaction from a message by ID (or unique prefix)."
+      },
+      "mcp": {
+        "name": "unreact",
+        "title": "Unreact",
+        "description": "Remove your previous Slack-style emoji reaction from a message by ID (or unique prefix). Idempotent."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "emoji": {
+            "description": "Slack shortcode or Unicode emoji previously added by this session.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Target message ID (or unique prefix).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "emoji"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "reactions",
+      "cli": {
+        "path": [
+          "reactions"
+        ],
+        "summary": "Inspect aggregated Slack-style emoji reactions (counts and reacting peers/operators) for one message ID, a room, or all reacted messages."
+      },
+      "mcp": {
+        "name": "reactions",
+        "title": "Reactions",
+        "description": "Inspect aggregated Slack-style emoji reactions (counts and reacting peers/operators) for one message ID, a room, or all reacted messages."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "description": "Optional reacting actor address filter.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Optional target message ID (or unique prefix).",
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum number of message reaction summaries to return.",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "no_register": {
+            "description": "Passive read-only lookup without registering a directory session.",
+            "type": "boolean"
+          },
+          "room": {
+            "description": "Optional room name filter.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "send",
+      "cli": {
+        "path": [
+          "send"
+        ],
+        "summary": "Send a new message in ISO 24495-1:2023 Plain English (enforced: put the main point first, keep sentences \u003c=25 words, keep paragraphs \u003c=75 words or use '-' bullet lists, use everyday active-voice words with no bureaucratic jargon, and put raw JSON/logs in refs[] or protocol_fields)."
+      },
+      "mcp": {
+        "name": "send",
+        "title": "Send",
+        "description": "Send a new message in ISO 24495-1:2023 Plain English (enforced: put the main point first, keep sentences \u003c=25 words, keep paragraphs \u003c=75 words or use '-' bullet lists, use everyday active-voice words with no bureaucratic jargon, and put raw JSON/logs in refs[] or protocol_fields). Prefer reply whenever answering or continuing an existing message so replies stay grouped in a thread, and prefer react (eyes, thumbsup, white_check_mark, rocket) for lightweight acknowledgments instead of single-word messages. Room broadcasts deliver only to currently joined members (returning delivered: [] if no other members have joined yet; pre-join messages are not retroactively delivered on room_join). A submission ID is optional: give one, and reuse it, to make a retry of the same message safe."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "asof": {
+            "description": "Optional external comment id (digits) this update is as-of.",
+            "pattern": "^[0-9]+$",
+            "type": "string"
+          },
+          "body": {
+            "description": "Message body formatted in ISO 24495-1:2023 Plain English (main point first, sentences \u003c=25 words, paragraphs \u003c=75 words or '-' bullets, everyday words, clear next step).",
+            "type": "string"
+          },
+          "fields": {
+            "description": "Optional structured protocol_fields object.",
+            "type": "object"
+          },
+          "head": {
+            "description": "Optional commit SHA (7 to 40 hex characters) for the machine header.",
+            "pattern": "^[0-9a-fA-F]{7,40}$",
+            "type": "string"
+          },
+          "jira": {
+            "description": "Optional external tracker comment id (digits) for the machine header.",
+            "pattern": "^[0-9]+$",
+            "type": "string"
+          },
+          "key": {
+            "description": "Optional ticket/issue key for the first-line machine header (requires state).",
+            "type": "string"
+          },
+          "marker": {
+            "description": "Uppercase message marker (e.g. PROGRESS, QUESTION, HANDOFF).",
+            "type": "string"
+          },
+          "mentions": {
+            "description": "Alert these verified room members in addition to @handles in the body. Mentions grant no authority.",
+            "items": {
+              "description": "Room member handle or mailbox.",
+              "pattern": "^@?[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+              "type": "string"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          "needs": {
+            "description": "Whether sender requests ack, answer, or none.",
+            "enum": [
+              "none",
+              "ack",
+              "answer"
+            ],
+            "type": "string"
+          },
+          "pr": {
+            "description": "Optional pull request number for the machine header.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "re": {
+            "description": "Optional external comment id (digits) this update responds to.",
+            "pattern": "^[0-9]+$",
+            "type": "string"
+          },
+          "record": {
+            "description": "Queue a record for external tracker mirroring.",
+            "type": "boolean"
+          },
+          "refs": {
+            "description": "Optional opaque Claim Check reference URIs.",
+            "items": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "reply_to": {
+            "description": "Optional message ID this send responds to.",
+            "type": "string"
+          },
+          "responders": {
+            "description": "Mention these room members and request answers only from them. Implies needs=answer. Other members still see the post.",
+            "items": {
+              "description": "Room member handle or mailbox.",
+              "pattern": "^@?[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+              "type": "string"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          "room": {
+            "description": "Optional room name when targeting a room.",
+            "type": "string"
+          },
+          "state": {
+            "description": "Optional machine-line status state (requires key).",
+            "enum": [
+              "queued",
+              "running",
+              "pass",
+              "fail",
+              "ready",
+              "merged"
+            ],
+            "type": "string"
+          },
+          "subject": {
+            "description": "Short ISO 24495-1 Plain English subject line (\u003c=15 words, \u003c=120 chars, sentence case).",
+            "type": "string"
+          },
+          "submission_id": {
+            "description": "Optional idempotency key reused across retries.",
+            "type": "string"
+          },
+          "thread": {
+            "description": "Optional explicit thread identifier.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Recipient agent id, role name, or room name.",
+            "type": "string"
+          },
+          "ttl": {
+            "description": "Optional message TTL duration (e.g. 30m, 2h, 300).",
+            "pattern": "^\\d+[smhd]?$",
+            "type": "string"
+          },
+          "turn": {
+            "description": "Optional next-turn agent or side name (or none) for the machine header.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to",
+          "marker",
+          "subject"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "ack",
+      "cli": {
+        "path": [
+          "ack"
+        ],
+        "summary": "Acknowledge one message by ID, all unhandled messages, or a selective subset (--marker, --needs, --info-only)."
+      },
+      "mcp": {
+        "name": "ack",
+        "title": "Ack",
+        "description": "Acknowledge one message by ID, all unhandled messages, or a selective subset (--marker, --needs, --info-only)."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "description": "Acknowledge all unhandled messages.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Specific unhandled message ID (or unique prefix) to acknowledge.",
+            "type": "string"
+          },
+          "info_only": {
+            "description": "Acknowledge only informational messages.",
+            "type": "boolean"
+          },
+          "markers": {
+            "description": "Acknowledge messages matching these markers.",
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "needs": {
+            "description": "Acknowledge messages matching this needs value.",
+            "enum": [
+              "none",
+              "ack",
+              "answer"
+            ],
+            "type": "string"
+          },
+          "no_reply": {
+            "description": "Mark handled without sending ACK replies.",
+            "type": "boolean"
+          },
+          "room": {
+            "description": "Acknowledge messages in a specific room.",
+            "type": "string"
+          },
+          "thread": {
+            "description": "Acknowledge messages in a specific thread.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "requests",
+      "cli": {
+        "path": [
+          "requests"
+        ],
+        "summary": "List outstanding replies to requests from this identity."
+      },
+      "mcp": {
+        "name": "requests",
+        "title": "Requests",
+        "description": "List outstanding replies to requests from this identity."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "threads",
+      "cli": {
+        "path": [
+          "threads"
+        ],
+        "summary": "List conversations with total and unhandled message counts."
+      },
+      "mcp": {
+        "name": "threads",
+        "title": "Threads",
+        "description": "List conversations with total and unhandled message counts."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "timeouts",
+      "cli": {
+        "path": [
+          "timeouts"
+        ],
+        "summary": "List needs=answer messages whose TTL expired without an ANSWER; optionally post TIMEOUT lines once."
+      },
+      "mcp": {
+        "name": "timeouts",
+        "title": "Timeouts",
+        "description": "List needs=answer messages whose TTL expired without an ANSWER; optionally post TIMEOUT lines once."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "post": {
+            "description": "Send one TIMEOUT line per expired message.",
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "doctor",
+      "cli": {
+        "path": [
+          "doctor"
+        ],
+        "summary": "Run read-only diagnostic checks on the current Agent Bus configuration and adapters."
+      },
+      "mcp": {
+        "name": "doctor",
+        "title": "Doctor",
+        "description": "Run read-only diagnostic checks on the current Agent Bus configuration and adapters."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "offline": {
+            "description": "Skip network health checks.",
+            "type": "boolean"
+          },
+          "read": {
+            "description": "Run a read-only inbox check and detect messages below the floor.",
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "room.list",
+      "cli": {
+        "path": [
+          "room",
+          "list"
+        ],
+        "summary": "List tracked rooms, including opaque refs."
+      },
+      "mcp": {
+        "name": "room_list",
+        "title": "Room List",
+        "description": "List tracked rooms, including opaque refs."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "idle": {
+            "description": "Include idle duration metadata for rooms.",
+            "type": "boolean"
+          },
+          "no_register": {
+            "description": "Inspect rooms without registering a peer directory session row.",
+            "type": "boolean"
+          },
+          "state": {
+            "description": "Filter rooms by lifecycle state.",
+            "enum": [
+              "open",
+              "archived"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "room.create",
+      "cli": {
+        "path": [
+          "room",
+          "create"
+        ],
+        "summary": "Create or reconcile a room with optional opaque Claim Check refs."
+      },
+      "mcp": {
+        "name": "room_create",
+        "title": "Room Create",
+        "description": "Create or reconcile a room with optional opaque Claim Check refs."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "private": {
+            "description": "Whether the room requires an invitation to join.",
+            "type": "boolean"
+          },
+          "purpose": {
+            "description": "Short description of the room purpose.",
+            "type": "string"
+          },
+          "refs": {
+            "description": "Optional opaque Claim Check reference URIs.",
+            "items": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "room": {
+            "description": "Room name (lowercase slug).",
+            "type": "string"
+          },
+          "subject": {
+            "description": "Optional subject key associated with the room.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "room.show",
+      "cli": {
+        "path": [
+          "room",
+          "show"
+        ],
+        "summary": "Inspect one tracked room, including its opaque refs and adapter bindings."
+      },
+      "mcp": {
+        "name": "room_show",
+        "title": "Room Show",
+        "description": "Inspect one tracked room, including its opaque refs and adapter bindings."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "room": {
+            "description": "Room name to inspect.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "room.update",
+      "cli": {
+        "path": [
+          "room",
+          "update"
+        ],
+        "summary": "Update an open room purpose, subject or opaque refs."
+      },
+      "mcp": {
+        "name": "room_update",
+        "title": "Room Update",
+        "description": "Update an open room purpose, subject or opaque refs."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "clear_refs": {
+            "description": "Remove all existing refs from the room.",
+            "type": "boolean"
+          },
+          "purpose": {
+            "description": "Updated room purpose.",
+            "type": "string"
+          },
+          "refs": {
+            "description": "Replacement opaque Claim Check reference URIs.",
+            "items": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "room": {
+            "description": "Room name to update.",
+            "type": "string"
+          },
+          "subject": {
+            "description": "Updated room subject key.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "room.invite",
+      "cli": {
+        "path": [
+          "room",
+          "invite"
+        ],
+        "summary": "Invite one or more agents to a room."
+      },
+      "mcp": {
+        "name": "room_invite",
+        "title": "Room Invite",
+        "description": "Invite one or more agents to a room."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "description": "Single agent id or session address to invite.",
+            "type": "string"
+          },
+          "agents": {
+            "description": "One or more agent ids or session addresses to invite.",
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "minItems": 1,
+            "type": "array"
+          },
+          "room": {
+            "description": "Room name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "room.join",
+      "cli": {
+        "path": [
+          "room",
+          "join"
+        ],
+        "summary": "Join an open room as the configured identity."
+      },
+      "mcp": {
+        "name": "room_join",
+        "title": "Room Join",
+        "description": "Join an open room as the configured identity. Delivery starts from join onward; messages posted before joining are not retroactively delivered."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "room": {
+            "description": "Room name to join.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "room.members",
+      "cli": {
+        "path": [
+          "room",
+          "members"
+        ],
+        "summary": "Show membership by adapter."
+      },
+      "mcp": {
+        "name": "room_members",
+        "title": "Room Members",
+        "description": "Show membership by adapter."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "room": {
+            "description": "Room name to inspect.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "room.viewers",
+      "cli": {
+        "path": [
+          "room",
+          "viewers"
+        ],
+        "summary": "List active read-only human operator viewers observing a room (viewers are never room message delivery recipients)."
+      },
+      "mcp": {
+        "name": "room_viewers",
+        "title": "Room Viewers",
+        "description": "List active read-only human operator viewers observing a room (viewers are never room message delivery recipients)."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "room": {
+            "description": "Room name to inspect.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "room.leave",
+      "cli": {
+        "path": [
+          "room",
+          "leave"
+        ],
+        "summary": "Leave a room."
+      },
+      "mcp": {
+        "name": "room_leave",
+        "title": "Room Leave",
+        "description": "Leave a room."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "room": {
+            "description": "Room name to leave.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "room.archive",
+      "cli": {
+        "path": [
+          "room",
+          "archive"
+        ],
+        "summary": "Archive a room as its owner or administrator and deliver a ROOM-ARCHIVED notice to current members."
+      },
+      "mcp": {
+        "name": "room_archive",
+        "title": "Room Archive",
+        "description": "Archive a room as its owner or administrator and deliver a ROOM-ARCHIVED notice to current members."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "room": {
+            "description": "Room name to archive.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "room.sync",
+      "cli": {
+        "path": [
+          "room",
+          "sync"
+        ],
+        "summary": "Synchronize local room metadata from configured adapters (optionally for a single room)."
+      },
+      "mcp": {
+        "name": "room_sync",
+        "title": "Room Sync",
+        "description": "Synchronize local room metadata from configured adapters (optionally for a single room)."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "room": {
+            "description": "Optional single room name to synchronize.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.list",
+      "cli": {
+        "path": [
+          "extension",
+          "list"
+        ],
+        "summary": "List configured NATS backbone extensions, modes, capabilities and pause state."
+      },
+      "mcp": {
+        "name": "extension_list",
+        "title": "Extension List",
+        "description": "List configured NATS backbone extensions, modes, capabilities and pause state."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.status",
+      "cli": {
+        "path": [
+          "extension",
+          "status"
+        ],
+        "summary": "Show NATS backbone summary and extension status, checkpoints and pause state (optionally for one extension)."
+      },
+      "mcp": {
+        "name": "extension_status",
+        "title": "Extension Status",
+        "description": "Show NATS backbone summary and extension status, checkpoints and pause state (optionally for one extension)."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Optional extension name filter.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.pause",
+      "cli": {
+        "path": [
+          "extension",
+          "pause"
+        ],
+        "summary": "Pause a configured or supervised NATS backbone extension (kill switch)."
+      },
+      "mcp": {
+        "name": "extension_pause",
+        "title": "Extension Pause",
+        "description": "Pause a configured or supervised NATS backbone extension (kill switch)."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Extension name to pause.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.resume",
+      "cli": {
+        "path": [
+          "extension",
+          "resume"
+        ],
+        "summary": "Resume a paused NATS backbone extension."
+      },
+      "mcp": {
+        "name": "extension_resume",
+        "title": "Extension Resume",
+        "description": "Resume a paused NATS backbone extension."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Extension name to resume.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "records",
+      "cli": {
+        "path": [
+          "records"
+        ],
+        "summary": "Inspect, claim, and resolve queued external tracker records (list, next, claim, show, done, skip, fail)."
+      },
+      "mcp": {
+        "name": "records",
+        "title": "Records",
+        "description": "Inspect, claim, and resolve queued external tracker records (list, next, claim, show, done, skip, fail)."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "Record queue operation to perform.",
+            "enum": [
+              "list",
+              "next",
+              "claim",
+              "show",
+              "done",
+              "skip",
+              "fail"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "Record ID (required for show, done, skip, fail).",
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "issue": {
+            "description": "Optional external issue key filter (for list) or metadata (for done).",
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "lease": {
+            "description": "Lease token returned by next or claim (verified on done, skip, fail).",
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum number of records to claim (default 1) or return from list.",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "reason": {
+            "description": "Short reason recorded on skip or fail.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "ref": {
+            "description": "External comment ID or reference URL recorded on done.",
+            "maxLength": 2048,
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "description": "Filter records by lifecycle status (for list).",
+            "enum": [
+              "pending",
+              "claimed",
+              "done",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "setup.status",
+      "cli": {
+        "path": [
+          "setup",
+          "status"
+        ],
+        "summary": "Inspect local config, routes, active profile, embedded/external NATS mode, service.json, and onboarding.json readiness summary."
+      },
+      "mcp": {
+        "name": "setup_status",
+        "title": "Setup Status",
+        "description": "Inspect local config, routes, active profile, embedded/external NATS mode, service.json, and onboarding.json readiness summary."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "description": "Optional named trusted profile to inspect.",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "setup.configure",
+      "cli": {
+        "path": [
+          "setup"
+        ],
+        "summary": "Configure or repair Agent Bus mode (auto, service, local, or external NATS) and write trusted profile settings."
+      },
+      "mcp": {
+        "name": "setup_configure",
+        "title": "Setup Configure",
+        "description": "Configure or repair Agent Bus mode (auto, service, local, or external NATS) and write trusted profile settings. Never accepts literal passwords or tokens."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "description": "Optional static default agent id.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "type": "string"
+          },
+          "ca_file": {
+            "description": "Path to PEM TLS CA certificate file.",
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "creds_file": {
+            "description": "Path to a NATS .creds authentication file.",
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "external_nats": {
+            "description": "External NATS server URL(s) without embedded credentials (e.g. tls://nats.example.com:4222).",
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "host": {
+            "description": "Bind host for local embedded NATS service.",
+            "maxLength": 256,
+            "type": "string"
+          },
+          "mode": {
+            "description": "Target transport mode (default auto).",
+            "enum": [
+              "auto",
+              "service",
+              "local",
+              "external"
+            ],
+            "type": "string"
+          },
+          "namespace": {
+            "description": "JetStream namespace slug (default bus).",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "no_tls": {
+            "description": "Disable TLS for loopback embedded NATS service.",
+            "type": "boolean"
+          },
+          "password_env": {
+            "description": "Environment variable name holding a NATS password (never a literal value).",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "type": "string"
+          },
+          "port": {
+            "description": "TCP port for local embedded NATS service.",
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "profile": {
+            "description": "Optional named profile to write/configure.",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "root": {
+            "description": "Optional Agent Bus state root directory.",
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "token_env": {
+            "description": "Environment variable name holding a NATS auth token (never a literal value).",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "type": "string"
+          },
+          "user_env": {
+            "description": "Environment variable name holding a NATS username.",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "type": "string"
+          },
+          "wire_codec": {
+            "description": "Optional wire serialization codec policy (auto, protobuf-v2, or json-v1).",
+            "enum": [
+              "auto",
+              "protobuf-v2",
+              "json-v1"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "config.explain",
+      "cli": {
+        "path": [
+          "config",
+          "explain"
+        ],
+        "summary": "Explain effective Agent Bus configuration, source files, active profile, routes, ignored project keys, and secret-scrubbed adapters/extensions."
+      },
+      "mcp": {
+        "name": "config_explain",
+        "title": "Config Explain",
+        "description": "Explain effective Agent Bus configuration, source files, active profile, routes, ignored project keys, and secret-scrubbed adapters/extensions."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "description": "Optional named profile to load.",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "scope": {
+            "description": "Optional project config lookup scope override.",
+            "enum": [
+              "exact",
+              "ancestors",
+              "global"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "service.control",
+      "cli": {
+        "path": [
+          "service"
+        ],
+        "summary": "Install, start, stop, restart, or uninstall the local Agent Bus background service."
+      },
+      "mcp": {
+        "name": "service_control",
+        "title": "Service Control",
+        "description": "Install, start, stop, restart, or uninstall the local Agent Bus background service."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "Service lifecycle action to execute.",
+            "enum": [
+              "install",
+              "start",
+              "stop",
+              "restart",
+              "uninstall"
+            ],
+            "type": "string"
+          },
+          "ca_file": {
+            "description": "Path to PEM TLS CA certificate file.",
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "creds_file": {
+            "description": "Path to a NATS .creds authentication file.",
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "external_nats": {
+            "description": "External NATS server URL(s) without embedded credentials.",
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "host": {
+            "description": "Bind host for embedded NATS server.",
+            "maxLength": 256,
+            "type": "string"
+          },
+          "namespace": {
+            "description": "JetStream namespace slug.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "no_tls": {
+            "description": "Disable TLS for loopback embedded NATS.",
+            "type": "boolean"
+          },
+          "password_env": {
+            "description": "Environment variable name holding a NATS password.",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "type": "string"
+          },
+          "port": {
+            "description": "TCP port for embedded NATS server.",
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "profile": {
+            "description": "Optional named profile.",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "root": {
+            "description": "Optional Agent Bus state root directory.",
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "token_env": {
+            "description": "Environment variable name holding a NATS auth token.",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "type": "string"
+          },
+          "user_env": {
+            "description": "Environment variable name holding a NATS username.",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "type": "string"
+          },
+          "write_profile": {
+            "description": "Write or update trusted user profile during install/start.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "service.logs",
+      "cli": {
+        "path": [
+          "service",
+          "logs"
+        ],
+        "summary": "Read recent secret-scrubbed log lines from the local Agent Bus background service."
+      },
+      "mcp": {
+        "name": "service_logs",
+        "title": "Service Logs",
+        "description": "Read recent secret-scrubbed log lines from the local Agent Bus background service."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "lines": {
+            "description": "Maximum number of trailing log lines to return.",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "profile": {
+            "description": "Optional named profile.",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "root": {
+            "description": "Optional Agent Bus state root directory.",
+            "maxLength": 1024,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "update.check",
+      "cli": {
+        "path": [
+          "update",
+          "check"
+        ],
+        "summary": "Check GitHub Releases for a signed Agent Bus binary update using configured channel and ETag cache."
+      },
+      "mcp": {
+        "name": "update_check",
+        "title": "Update Check",
+        "description": "Check GitHub Releases for a signed Agent Bus binary update using configured channel and ETag cache."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "description": "Optional named profile.",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "update.apply",
+      "cli": {
+        "path": [
+          "update",
+          "apply"
+        ],
+        "summary": "Verify Ed25519 signature and SHA-256 digest and apply (or dry-run stage) a signed Agent Bus binary update."
+      },
+      "mcp": {
+        "name": "update_apply",
+        "title": "Update Apply",
+        "description": "Verify Ed25519 signature and SHA-256 digest and apply (or dry-run stage) a signed Agent Bus binary update."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "dry_run": {
+            "description": "Verify and stage the update without swapping the active binary.",
+            "type": "boolean"
+          },
+          "force": {
+            "description": "Apply even if version matches or auto-update policy is notify.",
+            "type": "boolean"
+          },
+          "profile": {
+            "description": "Optional named profile.",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "wait",
+      "cli": {
+        "path": [
+          "wait"
+        ],
+        "summary": "Block up to timeout_seconds (capped at 120s per call; session lease is automatically renewed while waiting) until one matching unread message arrives and return metadata only (without body)."
+      },
+      "mcp": {
+        "name": "wait",
+        "title": "Wait",
+        "description": "Block up to timeout_seconds (capped at 120s per call; session lease is automatically renewed while waiting) until one matching unread message arrives and return metadata only (without body). Re-arm wait or subscribe to agent-bus://inbox/unread for longer waits. Returns timed_out=true cleanly on timeout."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "markers": {
+            "description": "Filter messages by one or more uppercase marker names.",
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "mentioned_only": {
+            "description": "Only messages that mention this mailbox.",
+            "type": "boolean"
+          },
+          "needs": {
+            "description": "Filter messages by requested response type.",
+            "enum": [
+              "none",
+              "ack",
+              "answer"
+            ],
+            "type": "string"
+          },
+          "room": {
+            "description": "Filter messages by room name.",
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "thread": {
+            "description": "Filter messages by thread identifier.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "timeout_seconds": {
+            "description": "Maximum seconds to wait for a matching message (default 30, capped at 120 per call; re-arm for longer waits).",
+            "maximum": 120,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "retry",
+      "cli": {
+        "path": [
+          "retry"
+        ],
+        "summary": "Retry failed routes for a durable outbox submission by submission_id."
+      },
+      "mcp": {
+        "name": "retry",
+        "title": "Retry",
+        "description": "Retry failed routes for a durable outbox submission by submission_id."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "submission_id": {
+            "description": "Durable outbox submission ID to retry.",
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "submission_id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "retry.acks",
+      "cli": {
+        "path": [
+          "retry-acks"
+        ],
+        "summary": "Flush pending failed ACK replies queued for retry."
+      },
+      "mcp": {
+        "name": "retry_acks",
+        "title": "Retry Acks",
+        "description": "Flush pending failed ACK replies queued for retry."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "compact",
+      "cli": {
+        "path": [
+          "compact"
+        ],
+        "summary": "Preview (default apply=false) or prune expired local Agent Bus retention history."
+      },
+      "mcp": {
+        "name": "compact",
+        "title": "Compact",
+        "description": "Preview (default apply=false) or prune expired local Agent Bus retention history."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "apply": {
+            "description": "Delete eligible files when true; preview only (dry-run) when false or omitted.",
+            "type": "boolean"
+          },
+          "days": {
+            "description": "Message retention window in days (defaults to retention.days or 30).",
+            "maximum": 36500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "replay_days": {
+            "description": "Replay/state retention window in days (defaults to retention.replay_days or 30).",
+            "maximum": 36500,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "adapter.pause",
+      "cli": {
+        "path": [
+          "pause"
+        ],
+        "summary": "Pause a named transport adapter or ALL routes (kill switch preventing sends and reads on that route)."
+      },
+      "mcp": {
+        "name": "adapter_pause",
+        "title": "Adapter Pause",
+        "description": "Pause a named transport adapter or ALL routes (kill switch preventing sends and reads on that route)."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "adapter": {
+            "description": "Configured adapter name (or ALL) to pause or resume.",
+            "pattern": "^(ALL|[a-z][a-z0-9_-]{0,31})$",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Optional operator reason recorded with pause state.",
+            "maxLength": 512,
+            "type": "string"
+          }
+        },
+        "required": [
+          "adapter"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "adapter.resume",
+      "cli": {
+        "path": [
+          "resume"
+        ],
+        "summary": "Resume a paused transport adapter or ALL routes."
+      },
+      "mcp": {
+        "name": "adapter_resume",
+        "title": "Adapter Resume",
+        "description": "Resume a paused transport adapter or ALL routes."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "adapter": {
+            "description": "Configured adapter name (or ALL) to pause or resume.",
+            "pattern": "^(ALL|[a-z][a-z0-9_-]{0,31})$",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Optional operator reason recorded with pause state.",
+            "maxLength": 512,
+            "type": "string"
+          }
+        },
+        "required": [
+          "adapter"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.health",
+      "cli": {
+        "path": [
+          "extension",
+          "health"
+        ],
+        "summary": "Run a live health check across configured NATS backbone extensions (or one named extension)."
+      },
+      "mcp": {
+        "name": "extension_health",
+        "title": "Extension Health",
+        "description": "Run a live health check across configured NATS backbone extensions (or one named extension)."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Optional extension name filter.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.run",
+      "cli": {
+        "path": [
+          "extension",
+          "run"
+        ],
+        "summary": "Run a bounded one-shot SyncOnce pass across configured NATS backbone extensions (or one named extension)."
+      },
+      "mcp": {
+        "name": "extension_run",
+        "title": "Extension Run",
+        "description": "Run a bounded one-shot SyncOnce pass across configured NATS backbone extensions (or one named extension)."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Optional extension name filter.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.dlq",
+      "cli": {
+        "path": [
+          "extension",
+          "dlq"
+        ],
+        "summary": "Inspect, replay, or purge dead-letter queue entries for configured backbone extensions."
+      },
+      "mcp": {
+        "name": "extension_dlq",
+        "title": "Extension Dlq",
+        "description": "Inspect, replay, or purge dead-letter queue entries for configured backbone extensions."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "Dead-letter queue operation to perform.",
+            "enum": [
+              "list",
+              "replay",
+              "purge"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "Optional dead-letter entry ID or sequence key to replay.",
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum number of dead-letter entries to list or replay.",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "description": "Extension name (required for replay and purge, optional filter for list).",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.install",
+      "cli": {
+        "path": [
+          "extension",
+          "install"
+        ],
+        "summary": "Download a GitHub Release extension package (\u003cowner/repo\u003e[@vX.Y.Z]), verify checksums and SHA-256 digests fail-closed, store it in NATS JetStream (ABEXT_REGISTRY_\u003cns\u003e + ABEXT_BLOBS_\u003cns\u003e) or local fallback, and hydrate locally."
+      },
+      "mcp": {
+        "name": "extension_install",
+        "title": "Extension Install",
+        "description": "Download a GitHub Release extension package (\u003cowner/repo\u003e[@vX.Y.Z]), verify checksums and SHA-256 digests fail-closed, store it in NATS JetStream (ABEXT_REGISTRY_\u003cns\u003e + ABEXT_BLOBS_\u003cns\u003e) or local fallback, and hydrate locally."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "description": "Enable extension for automatic startup on server boot (default true).",
+            "type": "boolean"
+          },
+          "env_vars": {
+            "description": "Optional allowlisted env var names forwarded to the subprocess.",
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "markers": {
+            "description": "Optional marker filter overrides.",
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "mode": {
+            "description": "Optional mode override (defaults to manifest default_mode).",
+            "enum": [
+              "bridge",
+              "replicate",
+              "tap"
+            ],
+            "type": "string"
+          },
+          "rooms": {
+            "description": "Optional room filter glob overrides.",
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "spec": {
+            "description": "GitHub repository spec (\u003cowner\u003e/\u003crepo\u003e or \u003cowner\u003e/\u003crepo\u003e@vX.Y.Z).",
+            "maxLength": 200,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "spec"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.installed",
+      "cli": {
+        "path": [
+          "extension",
+          "installed"
+        ],
+        "summary": "List deployable extension packages persisted in NATS JetStream (ABEXT_REGISTRY_\u003cns\u003e + ABEXT_BLOBS_\u003cns\u003e) or local fallback."
+      },
+      "mcp": {
+        "name": "extension_installed",
+        "title": "Extension Installed",
+        "description": "List deployable extension packages persisted in NATS JetStream (ABEXT_REGISTRY_\u003cns\u003e + ABEXT_BLOBS_\u003cns\u003e) or local fallback."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.upgrade",
+      "cli": {
+        "path": [
+          "extension",
+          "upgrade"
+        ],
+        "summary": "Upgrade an installed extension package (by name or \u003cowner/repo\u003e[@vX.Y.Z]) to a newer verified GitHub Release."
+      },
+      "mcp": {
+        "name": "extension_upgrade",
+        "title": "Extension Upgrade",
+        "description": "Upgrade an installed extension package (by name or \u003cowner/repo\u003e[@vX.Y.Z]) to a newer verified GitHub Release."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "env_vars": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "markers": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "mode": {
+            "description": "Optional mode override.",
+            "enum": [
+              "bridge",
+              "replicate",
+              "tap"
+            ],
+            "type": "string"
+          },
+          "rooms": {
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "target": {
+            "description": "Installed extension name (optionally name@tag) or \u003cowner/repo\u003e[@tag].",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.uninstall",
+      "cli": {
+        "path": [
+          "extension",
+          "uninstall"
+        ],
+        "summary": "Uninstall a persisted extension package from JetStream/local storage and clean up its unpacked cache (optionally purging data dir)."
+      },
+      "mcp": {
+        "name": "extension_uninstall",
+        "title": "Extension Uninstall",
+        "description": "Uninstall a persisted extension package from JetStream/local storage and clean up its unpacked cache (optionally purging data dir)."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Installed extension name.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "type": "string"
+          },
+          "purge_data": {
+            "description": "Also delete ${EXTENSION_DATA_DIR} persistent state (default false).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.enable",
+      "cli": {
+        "path": [
+          "extension",
+          "enable"
+        ],
+        "summary": "Enable an installed extension package so it auto-loads on server start."
+      },
+      "mcp": {
+        "name": "extension_enable",
+        "title": "Extension Enable",
+        "description": "Enable an installed extension package so it auto-loads on server start."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Installed extension name.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.disable",
+      "cli": {
+        "path": [
+          "extension",
+          "disable"
+        ],
+        "summary": "Disable an installed extension package without uninstalling it so it will not auto-load on server start."
+      },
+      "mcp": {
+        "name": "extension_disable",
+        "title": "Extension Disable",
+        "description": "Disable an installed extension package without uninstalling it so it will not auto-load on server start."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Installed extension name.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.supervisor.status",
+      "cli": {
+        "path": [
+          "extension",
+          "supervisor"
+        ],
+        "summary": "Inspect live ExtensionSupervisor nodes, detected host runtimes, held distributed leases, and observed extension FSM states from ABEXT_STATE_\u003cns\u003e."
+      },
+      "mcp": {
+        "name": "extension_supervisor_status",
+        "title": "Extension Supervisor Status",
+        "description": "Inspect live ExtensionSupervisor nodes, detected host runtimes, held distributed leases, and observed extension FSM states from ABEXT_STATE_\u003cns\u003e."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.restart",
+      "cli": {
+        "path": [
+          "extension",
+          "restart"
+        ],
+        "summary": "Send a Control Bus RPC (\u003cns\u003e.ext.ctrl.\u003cname\u003e.restart) to gracefully drain, reset backoff counters, and restart a supervised extension."
+      },
+      "mcp": {
+        "name": "extension_restart",
+        "title": "Extension Restart",
+        "description": "Send a Control Bus RPC (\u003cns\u003e.ext.ctrl.\u003cname\u003e.restart) to gracefully drain, reset backoff counters, and restart a supervised extension."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Installed extension name.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.unquarantine",
+      "cli": {
+        "path": [
+          "extension",
+          "unquarantine"
+        ],
+        "summary": "Send a Control Bus RPC (\u003cns\u003e.ext.ctrl.\u003cname\u003e.unquarantine) to clear crash-loop quarantine/backoff and immediately reconcile a supervised extension."
+      },
+      "mcp": {
+        "name": "extension_unquarantine",
+        "title": "Extension Unquarantine",
+        "description": "Send a Control Bus RPC (\u003cns\u003e.ext.ctrl.\u003cname\u003e.unquarantine) to clear crash-loop quarantine/backoff and immediately reconcile a supervised extension."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Installed extension name.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.logs",
+      "cli": {
+        "path": [
+          "extension",
+          "logs"
+        ],
+        "summary": "Fetch secret-scrubbed stderr ring-buffer log lines from a supervised extension over the NATS Control Bus (or ABEXT_STATE_\u003cns\u003e snapshot when stopped/quarantined)."
+      },
+      "mcp": {
+        "name": "extension_logs",
+        "title": "Extension Logs",
+        "description": "Fetch secret-scrubbed stderr ring-buffer log lines from a supervised extension over the NATS Control Bus (or ABEXT_STATE_\u003cns\u003e snapshot when stopped/quarantined)."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "lines": {
+            "description": "Maximum number of trailing log lines to return (default 100).",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "description": "Installed extension name.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.update.config",
+      "cli": {
+        "path": [
+          "extension",
+          "config"
+        ],
+        "summary": "Hot-update runtime overrides (mode, rooms, markers, allowlisted env_vars) for an installed extension in ABEXT_REGISTRY_\u003cns\u003e, triggering zero-restart KV Watch reconciliation."
+      },
+      "mcp": {
+        "name": "extension_update_config",
+        "title": "Extension Update Config",
+        "description": "Hot-update runtime overrides (mode, rooms, markers, allowlisted env_vars) for an installed extension in ABEXT_REGISTRY_\u003cns\u003e, triggering zero-restart KV Watch reconciliation."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "env_vars": {
+            "description": "Allowlisted env var names forwarded to the subprocess (pass [] to clear).",
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "markers": {
+            "description": "Marker filter overrides (pass [] to clear).",
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "mode": {
+            "description": "Optional mode override.",
+            "enum": [
+              "bridge",
+              "replicate",
+              "tap"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "Installed extension name.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+            "type": "string"
+          },
+          "rooms": {
+            "description": "Room filter glob overrides (pass [] to clear).",
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "enroll.key",
+      "cli": {
+        "path": [
+          "enroll",
+          "key"
+        ],
+        "summary": "Inspect or ensure this device's enrollment public keypair and fingerprint."
+      },
+      "mcp": {
+        "name": "enroll_key",
+        "title": "Enroll Key",
+        "description": "Inspect or ensure this device's enrollment public keypair and fingerprint. Returns only public keys and fingerprints (never private keys)."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "description": "Optional agent id override.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "enroll.request",
+      "cli": {
+        "path": [
+          "enroll",
+          "request"
+        ],
+        "summary": "Generate a cleartext agent-bus-enroll-request/2 line carrying a fresh X25519 public key and 8-word fingerprint (private key stays in local credential store)."
+      },
+      "mcp": {
+        "name": "enroll_request",
+        "title": "Enroll Request",
+        "description": "Generate a cleartext agent-bus-enroll-request/2 line carrying a fresh X25519 public key and 8-word fingerprint (private key stays in local credential store)."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "adapters": {
+            "description": "Optional adapter names requested.",
+            "items": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+              "type": "string"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
+          "agent": {
+            "description": "Agent id requesting enrollment (defaults to active agent).",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "type": "string"
+          },
+          "approver_key": {
+            "description": "Optional 64-hex Ed25519 public key of the expected approver.",
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "post": {
+            "description": "Also post ENROLL-REQUEST over the bus (default false: out-of-band line only).",
+            "type": "boolean"
+          },
+          "replace": {
+            "description": "Replace an existing unaccepted pending request for this agent.",
+            "type": "boolean"
+          },
+          "role": {
+            "description": "Optional requested advisory role name.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "type": "string"
+          },
+          "to": {
+            "description": "Approver agent id (defaults to enroll.to or registry.approvers[0]).",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "type": "string"
+          },
+          "ttl": {
+            "description": "Optional request TTL hint (e.g. 30m, 1h, 3600).",
+            "pattern": "^\\d+[smhd]?$",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "enroll.pending",
+      "cli": {
+        "path": [
+          "enroll",
+          "pending"
+        ],
+        "summary": "List pending local enrollment requests and any incoming ENROLL-REQUEST messages addressed to this identity."
+      },
+      "mcp": {
+        "name": "enroll_pending",
+        "title": "Enroll Pending",
+        "description": "List pending local enrollment requests and any incoming ENROLL-REQUEST messages addressed to this identity."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "description": "Optional agent id filter.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "enroll.accept",
+      "cli": {
+        "path": [
+          "enroll",
+          "accept"
+        ],
+        "summary": "Verify the Ed25519 approver signature and unseal a pasted agent-bus-enroll-grant/2 line, installing credentials into the local credential store."
+      },
+      "mcp": {
+        "name": "enroll_accept",
+        "title": "Enroll Accept",
+        "description": "Verify the Ed25519 approver signature and unseal a pasted agent-bus-enroll-grant/2 line, installing credentials into the local credential store."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "description": "Optional agent id override matching the pending enrollment request.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "type": "string"
+          },
+          "approver_key": {
+            "description": "Optional explicit 64-hex Ed25519 approver signing public key.",
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "expected_approver_fingerprint": {
+            "description": "Optional expected approver fingerprint (8-word phrase, 64-hex hash, or 64-hex Ed25519 public key).",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "grant": {
+            "description": "Pasted agent-bus-enroll-grant/2 line.",
+            "maxLength": 65536,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "grant"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "enroll.auto.status",
+      "cli": {
+        "path": [
+          "enroll",
+          "auto-status"
+        ],
+        "summary": "Inspect standing enrollment auto-approval rules, pause state, daily usage, and recent audit/refusal history."
+      },
+      "mcp": {
+        "name": "enroll_auto_status",
+        "title": "Enroll Auto Status",
+        "description": "Inspect standing enrollment auto-approval rules, pause state, daily usage, and recent audit/refusal history."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "nats.provision",
+      "cli": {
+        "path": [
+          "nats",
+          "provision"
+        ],
+        "summary": "Idempotently provision namespace JetStream streams (ABUS_\u003cns\u003e, ABNONCE_\u003cns\u003e), identity/protocol/reaction KV buckets (AGENT_BUS_IDENTITIES, AGENT_BUS_PROTOCOL, ABREACT_\u003cns\u003e), and all 6 extension supervisor buckets (ABEXT_REGISTRY/BLOBS/STATE/LEASES/CHECKPOINT/DLQ_\u003cns\u003e) on the configured NATS broker."
+      },
+      "mcp": {
+        "name": "nats_provision",
+        "title": "Nats Provision",
+        "description": "Idempotently provision namespace JetStream streams (ABUS_\u003cns\u003e, ABNONCE_\u003cns\u003e), identity/protocol/reaction KV buckets (AGENT_BUS_IDENTITIES, AGENT_BUS_PROTOCOL, ABREACT_\u003cns\u003e), and all 6 extension supervisor buckets (ABEXT_REGISTRY/BLOBS/STATE/LEASES/CHECKPOINT/DLQ_\u003cns\u003e) on the configured NATS broker."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "identity_bucket": {
+            "description": "Optional identity directory KV bucket override (default AGENT_BUS_IDENTITIES).",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "namespace": {
+            "description": "Optional JetStream namespace override (defaults to configured NATS adapter namespace or bus).",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "protocol_bucket": {
+            "description": "Optional protocol registry KV bucket override (default AGENT_BUS_PROTOCOL).",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "nats.provision.mailbox",
+      "cli": {
+        "path": [
+          "nats",
+          "provision-mailbox"
+        ],
+        "summary": "Pre-provision a scoped per-agent JetStream mailbox KV bucket and shared records KV bucket on the configured NATS broker."
+      },
+      "mcp": {
+        "name": "nats_provision_mailbox",
+        "title": "Nats Provision Mailbox",
+        "description": "Pre-provision a scoped per-agent JetStream mailbox KV bucket and shared records KV bucket on the configured NATS broker."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "description": "Agent id or mailbox endpoint (defaults to configured agent).",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "type": "string"
+          },
+          "bucket": {
+            "description": "Optional base mailbox bucket prefix (default AGENT_BUS_MAILBOX).",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "nats.grants",
+      "cli": {
+        "path": [
+          "nats",
+          "grants"
+        ],
+        "summary": "Generate least-privilege NATS publish/subscribe subject allowlists for an agent, authority, extension, mailbox, directory, reactions, or supervisor role."
+      },
+      "mcp": {
+        "name": "nats_grants",
+        "title": "Nats Grants",
+        "description": "Generate least-privilege NATS publish/subscribe subject allowlists for an agent, authority, extension, mailbox, directory, reactions, or supervisor role."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "description": "Agent id (or * for wildcard messaging/extension bridge grants).",
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "bridge": {
+            "description": "For role=extension: include bidirectional bridge RPC/directory/protocol grants (default false: tap-only).",
+            "type": "boolean"
+          },
+          "bucket": {
+            "description": "Optional KV bucket name override (for mailbox or directory roles).",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "inbox_prefix": {
+            "description": "Optional custom NATS _INBOX prefix (e.g. _INBOX.alpha).",
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "namespace": {
+            "description": "JetStream namespace slug (defaults to configured NATS namespace or bus).",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "role": {
+            "description": "Broker client role for which to compute subject grants.",
+            "enum": [
+              "agent",
+              "authority",
+              "extension",
+              "mailbox",
+              "directory",
+              "reactions",
+              "supervisor"
+            ],
+            "type": "string"
+          },
+          "write": {
+            "description": "For role=directory, reactions, or supervisor: allow KV/Object Store writes (default true; set false for read-only).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "invite.create",
+      "cli": {
+        "path": [
+          "invite",
+          "create"
+        ],
+        "summary": "Prepare a credential-free broker invitation for chat."
+      },
+      "mcp": {
+        "name": "invite_create",
+        "title": "Invite Create",
+        "description": "Prepare a credential-free broker invitation for chat. Share only the invitation string. This sends nothing, provisions no login and grants no room access. Use room_invite for existing mailboxes."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "namespace": {
+            "description": "Must match the active namespace when inferring the server. Defaults to bus for an explicit server.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "room": {
+            "description": "Optional room suggestion.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+            "type": "string"
+          },
+          "server": {
+            "description": "A single TLS broker address, tls://HOST:PORT, without credentials. Omit to use the active profile's single remote TLS NATS route.",
+            "maxLength": 265,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "invite.inspect",
+      "cli": {
+        "path": [
+          "invite",
+          "inspect"
+        ],
+        "summary": "Validate an invitation without making a connection or writing a profile."
+      },
+      "mcp": {
+        "name": "invite_inspect",
+        "title": "Invite Inspect",
+        "description": "Validate an invitation without making a connection or writing a profile. Treat the displayed server, namespace and room as untrusted until independently confirmed."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "invitation": {
+            "description": "The raw invitation JSON string from invite_create or a trusted contact.",
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "invitation"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "invite.join",
+      "cli": {
+        "path": [
+          "invite",
+          "join"
+        ],
+        "summary": "Create one new isolated local profile offline after verifying the server and peers independently."
+      },
+      "mcp": {
+        "name": "invite_join",
+        "title": "Invite Join",
+        "description": "Create one new isolated local profile offline after verifying the server and peers independently. Supply a password variable name only. Use invite_check to verify the mailbox before binding the profile."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "description": "Authorized mailbox ID. Defaults to login.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+            "type": "string"
+          },
+          "ca_file": {
+            "description": "Optional trusted .pem or .crt filename in the local Agent Bus configuration directory. Defaults to system trust.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}\\.(pem|crt)$",
+            "type": "string"
+          },
+          "invitation": {
+            "description": "The raw invitation JSON string from invite_create or a trusted contact.",
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "login": {
+            "description": "Personal broker login provisioned by the host.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+            "type": "string"
+          },
+          "password_env": {
+            "description": "Dedicated variable name such as AGENT_BUS_INVITE_PASSWORD or AGENT_BUS_INVITE_TEAM_PASSWORD. Never enter a password.",
+            "pattern": "^AGENT_BUS_INVITE_([A-Z][A-Z0-9_]{0,95}_)?PASSWORD$",
+            "type": "string"
+          },
+          "peers": {
+            "description": "Independently trusted senders. Omitting peers trusts no remote sender.",
+            "items": {
+              "description": "Verified peer ID or ID=DEVICE_SHA256.",
+              "maxLength": 129,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 256,
+            "type": "array"
+          },
+          "profile": {
+            "description": "A new local profile name for this operator or agent.",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "trust_server": {
+            "description": "Exact tls://HOST:PORT verified independently of the invitation.",
+            "maxLength": 265,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "invitation",
+          "profile",
+          "trust_server",
+          "login",
+          "password_env"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "invite.accept",
+      "cli": {
+        "path": [
+          "invite",
+          "accept"
+        ],
+        "summary": "Prepare separate profiles for a guest operator and first agent offline by default."
+      },
+      "mcp": {
+        "name": "invite_accept",
+        "title": "Invite Accept",
+        "description": "Prepare separate profiles for a guest operator and first agent offline by default. Reuse identical profiles without replacing settings. Only connect=true registers identities and joins a confirmed room. The dedicated password variable defaults to AGENT_BUS_INVITE_PASSWORD."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "description": "Distinct provisioned agent mailbox.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+            "type": "string"
+          },
+          "agent_profile": {
+            "description": "Local agent profile, defaults to the agent ID.",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "ca_file": {
+            "description": "Optional trusted .pem or .crt filename in the local Agent Bus configuration directory. Defaults to system trust.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}\\.(pem|crt)$",
+            "type": "string"
+          },
+          "connect": {
+            "description": "Opt in to both registrations and room joins from an unbound connection. Requires verified namespace and any room, AGENT_BUS_INVITE_SERVER and the dedicated login credential.",
+            "type": "boolean"
+          },
+          "invitation": {
+            "description": "The raw invitation JSON string from invite_create or a trusted contact.",
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "login": {
+            "description": "Personal broker login and operator handle.",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+            "type": "string"
+          },
+          "name": {
+            "description": "Human display name for both profiles.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "namespace": {
+            "description": "Require this exact verified namespace.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "password_env": {
+            "description": "Dedicated variable name such as AGENT_BUS_INVITE_PASSWORD or AGENT_BUS_INVITE_TEAM_PASSWORD. Never enter a password.",
+            "pattern": "^AGENT_BUS_INVITE_([A-Z][A-Z0-9_]{0,95}_)?PASSWORD$",
+            "type": "string"
+          },
+          "peers": {
+            "description": "Independently trusted senders. Omitting peers trusts no remote sender.",
+            "items": {
+              "description": "Verified peer ID or ID=DEVICE_SHA256.",
+              "maxLength": 129,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 256,
+            "type": "array"
+          },
+          "person_profile": {
+            "description": "Local person profile, defaults to login.",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "room": {
+            "description": "Require this exact verified room.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+            "type": "string"
+          },
+          "trust_server": {
+            "description": "Exact tls://HOST:PORT verified independently of the invitation.",
+            "maxLength": 265,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "invitation",
+          "trust_server",
+          "login",
+          "name",
+          "agent"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "invite.check",
+      "cli": {
+        "path": [
+          "invite",
+          "check"
+        ],
+        "summary": "Verify a previously prepared profile's TLS broker and mailbox without changing sessions, registering an identity or reading messages."
+      },
+      "mcp": {
+        "name": "invite_check",
+        "title": "Invite Check",
+        "description": "Verify a previously prepared profile's TLS broker and mailbox without changing sessions, registering an identity or reading messages. The host must pin the verified address in AGENT_BUS_INVITE_SERVER and provide the dedicated password variable."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "password_env": {
+            "description": "Dedicated variable name such as AGENT_BUS_INVITE_PASSWORD or AGENT_BUS_INVITE_TEAM_PASSWORD. Never enter a password.",
+            "pattern": "^AGENT_BUS_INVITE_([A-Z][A-Z0-9_]{0,95}_)?PASSWORD$",
+            "type": "string"
+          },
+          "profile": {
+            "description": "The isolated local profile created by invite_join or invite_accept.",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "trust_server": {
+            "description": "Exact tls://HOST:PORT verified independently of the invitation.",
+            "maxLength": 265,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile",
+          "trust_server",
+          "password_env"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "invite.status",
+      "cli": {
+        "path": [
+          "invite",
+          "status"
+        ],
+        "summary": "Check specific mailbox IDs against a room and the signed directory using an existing host session."
+      },
+      "mcp": {
+        "name": "invite_status",
+        "title": "Invite Status",
+        "description": "Check specific mailbox IDs against a room and the signed directory using an existing host session. Membership is invited, joined, left or absent. Registration is separate and does not prove a guest is online. Sends nothing and reads no messages."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "description": "Expected IDs for the remote developer and their local agents.",
+            "items": {
+              "description": "Exact guest mailbox ID.",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+              "type": "string"
+            },
+            "maxItems": 256,
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "room": {
+            "description": "Room visible to the current session.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "room",
+          "ids"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "invite.pickup",
+      "cli": {
+        "path": [
+          "invite",
+          "pickup"
+        ],
+        "summary": "Only on the guest's explicit request, redeem a one-time device claim for an accepted guest profile."
+      },
+      "mcp": {
+        "name": "invite_pickup",
+        "title": "Invite Pickup",
+        "description": "Only on the guest's explicit request, redeem a one-time device claim for an accepted guest profile. Requires a host-pinned TLS server and trusted local private CA. Saves only to private credential storage. Never ask for or display the password."
+      },
+      "policy": {
+        "access": "destructive",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "description": "True only when this guest authorizes redeeming their one-use claim.",
+            "type": "boolean"
+          },
+          "password_env": {
+            "description": "Dedicated invitation password variable name, never a password.",
+            "pattern": "^AGENT_BUS_INVITE_([A-Z][A-Z0-9_]{0,95}_)?PASSWORD$",
+            "type": "string"
+          },
+          "profile": {
+            "description": "An isolated profile created by invite_accept.",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "trust_server": {
+            "description": "Independently verified broker matching AGENT_BUS_INVITE_SERVER.",
+            "maxLength": 265,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile",
+          "trust_server",
+          "password_env",
+          "confirm"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "invite.prepare",
+      "cli": {
+        "path": [
+          "invite",
+          "prepare"
+        ],
+        "summary": "Prepare a private namespace and room invitation without sending or granting access."
+      },
+      "mcp": {
+        "name": "invite_prepare",
+        "title": "Invite Prepare",
+        "description": "Prepare a private namespace and room invitation without sending or granting access. Prefer connector with service, workspace and name. Resolve one exact contact and privately deliver the text through the host connector only if authorized. Copy returns text alone. The built-in slack carrier can look up a workspace and name using the host bot."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "invitation": {
+            "description": "Exact invitation JSON from invite_create, including a room.",
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "Full name. Requires workspace. Do not combine with recipient.",
+            "pattern": "^[^\\x00-\\x1F\\x7F]{1,160}$",
+            "type": "string"
+          },
+          "recipient": {
+            "description": "Member ID in the selected service. For Slack, use one verified workspace member ID, never a channel or display name.",
+            "pattern": "^[^\\s\\x00-\\x1F\\x7F]{1,254}$",
+            "type": "string"
+          },
+          "service": {
+            "description": "Name of the host connector, e.g. Slack. Only for via=connector.",
+            "pattern": "^[^\\x00-\\x1F\\x7F]{1,160}$",
+            "type": "string"
+          },
+          "via": {
+            "description": "Delivery channel. Copy returns portable plain text only.",
+            "enum": [
+              "copy",
+              "connector",
+              "slack"
+            ],
+            "type": "string"
+          },
+          "workspace": {
+            "description": "Exact workspace name for contact lookup.",
+            "pattern": "^[^\\x00-\\x1F\\x7F]{1,160}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invitation",
+          "via"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "invite.send",
+      "cli": {
+        "path": [
+          "invite",
+          "send"
+        ],
+        "summary": "Send exactly one reviewed invitation with the selected channel."
+      },
+      "mcp": {
+        "name": "invite_send",
+        "title": "Invite Send",
+        "description": "Send exactly one reviewed invitation with the selected channel. Requires explicit operator authorization. Never retry blindly. Provision broker access separately and use room_invite for authorized identities."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "description": "True only when the operator has authorized sending to this recipient.",
+            "type": "boolean"
+          },
+          "preview_id": {
+            "description": "One-use reference returned by invite_prepare in this connection. Expires after ten minutes.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "recipient": {
+            "description": "Member ID in the selected service. For Slack, use one verified workspace member ID, never a channel or display name.",
+            "pattern": "^[^\\s\\x00-\\x1F\\x7F]{1,254}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preview_id",
+          "recipient",
+          "confirm"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "operator.handoff",
+      "cli": {
+        "path": [
+          "host"
+        ],
+        "summary": "Show local instructions for an operator-only action or a separate foreground process."
+      },
+      "mcp": {
+        "name": "operator_handoff",
+        "title": "Operator Handoff",
+        "description": "Show local instructions for an operator-only action or a separate foreground process. Never executes the action or accepts secrets or command arguments."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "operation": {
+            "description": "Choose an exact CLI operation.",
+            "enum": [
+              "enroll approve",
+              "enroll approve --auto",
+              "enroll auto --resume",
+              "enroll auto-release",
+              "enroll exec",
+              "enroll revoke",
+              "host",
+              "host gateway",
+              "host pair",
+              "identity export-binding",
+              "mcp",
+              "nats serve",
+              "service run",
+              "spi exec",
+              "spi serve",
+              "spi watch-events"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "enroll.auto.rule.template",
+      "cli": {
+        "path": [
+          "enroll",
+          "auto-rule-template"
+        ],
+        "summary": "Preview a validated standing enrollment rule for human review."
+      },
+      "mcp": {
+        "name": "enroll_auto_rule_template",
+        "title": "Enroll Auto Rule Template",
+        "description": "Preview a validated standing enrollment rule for human review. Never saves, activates or approves it."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "adapters": {
+            "items": {
+              "description": "Permitted adapter name.",
+              "maxLength": 32,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "type": "array"
+          },
+          "agent": {
+            "description": "Agent ID or constrained agent glob.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "expires": {
+            "description": "Expiry date or duration in days. Defaults to 90d.",
+            "pattern": "^([1-9][0-9]{0,2}d|[0-9]{4}-[0-9]{2}-[0-9]{2}(T.{1,25})?)$",
+            "type": "string"
+          },
+          "identities": {
+            "items": {
+              "description": "Authenticated source:id.",
+              "maxLength": 161,
+              "minLength": 3,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "minItems": 1,
+            "type": "array"
+          },
+          "role": {
+            "description": "Optional role name.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent",
+          "identities",
+          "adapters"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "enroll.auto.pause",
+      "cli": {
+        "path": [
+          "enroll",
+          "auto"
+        ],
+        "summary": "Pause automatic enrollment approvals locally."
+      },
+      "mcp": {
+        "name": "enroll_auto_pause",
+        "title": "Enroll Auto Pause",
+        "description": "Pause automatic enrollment approvals locally. Existing grants remain in effect. Only a local approver can resume."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "version",
+      "cli": {
+        "path": [
+          "version"
+        ],
+        "summary": "Read the build, release channel, and supported wire and plugin versions."
+      },
+      "mcp": {
+        "name": "version",
+        "title": "Version",
+        "description": "Read the build, release channel, and supported wire and plugin versions."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "init",
+      "cli": {
+        "path": [
+          "init"
+        ],
+        "summary": "Initialize local filesystem messaging in a user profile."
+      },
+      "mcp": {
+        "name": "init",
+        "title": "Init",
+        "description": "Initialize local filesystem messaging in a user profile. Preserves existing configuration unless force is explicitly requested."
+      },
+      "policy": {
+        "access": "destructive",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "description": "Agent mailbox ID.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+            "type": "string"
+          },
+          "force": {
+            "description": "Replace the selected configuration with a local profile. Requires explicit operator intent.",
+            "type": "boolean"
+          },
+          "profile": {
+            "description": "Profile name. Defaults to the current host selection.",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "spi.status",
+      "cli": {
+        "path": [
+          "spi",
+          "status"
+        ],
+        "summary": "Inspect Harness SPI resolution and eligible providers without invoking them."
+      },
+      "mcp": {
+        "name": "spi_status",
+        "title": "Spi Status",
+        "description": "Inspect Harness SPI resolution and eligible providers without invoking them."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "spi.register",
+      "cli": {
+        "path": [
+          "spi",
+          "register"
+        ],
+        "summary": "Install or refresh the local Agent Bus provider descriptors using this executable only."
+      },
+      "mcp": {
+        "name": "spi_register",
+        "title": "Spi Register",
+        "description": "Install or refresh the local Agent Bus provider descriptors using this executable only."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "spi.unregister",
+      "cli": {
+        "path": [
+          "spi",
+          "unregister"
+        ],
+        "summary": "Remove only the local Agent Bus provider descriptors from Harness SPI."
+      },
+      "mcp": {
+        "name": "spi_unregister",
+        "title": "Spi Unregister",
+        "description": "Remove only the local Agent Bus provider descriptors from Harness SPI."
+      },
+      "policy": {
+        "access": "destructive",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "host.status",
+      "cli": {
+        "path": [
+          "host",
+          "status"
+        ],
+        "summary": "Read the operator-selected private project host, its readiness and provisioned IDs."
+      },
+      "mcp": {
+        "name": "host_status",
+        "title": "Host Status",
+        "description": "Read the operator-selected private project host, its readiness and provisioned IDs. Check actual room membership separately with invite_status."
+      },
+      "policy": {
+        "access": "read",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "invite.provision",
+      "cli": {
+        "path": [
+          "invite",
+          "provision"
+        ],
+        "summary": "Plan a guest and their agent mailboxes on the already running private host."
+      },
+      "mcp": {
+        "name": "invite_provision",
+        "title": "Invite Provision",
+        "description": "Plan a guest and their agent mailboxes on the already running private host. Use confirm only with explicit operator consent and an enabled host. Applying may briefly reconnect clients. Provisioning never sends a DM or authorizes a device."
+      },
+      "policy": {
+        "access": "destructive",
+        "audit": true,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "description": "Only additional mailbox IDs, excluding the human login.",
+            "items": {
+              "description": "Mailbox ID",
+              "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+              "type": "string"
+            },
+            "maxItems": 31,
+            "type": "array"
+          },
+          "confirm": {
+            "description": "Apply this exact plan after operator approval. Defaults to a read-only preview.",
+            "type": "boolean"
+          },
+          "login": {
+            "description": "Mailbox ID",
+            "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+            "type": "string"
+          },
+          "namespace": {
+            "description": "Exact host namespace",
+            "type": "string"
+          },
+          "room": {
+            "description": "Exact private room",
+            "type": "string"
+          }
+        },
+        "required": [
+          "namespace",
+          "room",
+          "login",
+          "agents"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "extension.pack",
+      "cli": {
+        "path": [
+          "extension",
+          "pack"
+        ],
+        "summary": "Build a local single-file extension archive, manifest and checksums in a new workspace directory."
+      },
+      "mcp": {
+        "name": "extension_pack",
+        "title": "Extension Pack",
+        "description": "Build a local single-file extension archive, manifest and checksums in a new workspace directory. Does not execute, install or publish the extension."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "out": {
+            "description": "New workspace-relative output directory. Use forward slashes.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "source": {
+            "description": "Workspace-relative source directory containing extension.template.json. Use . for the current directory.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "out"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    }
+  ]
+}

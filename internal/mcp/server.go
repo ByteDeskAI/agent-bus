@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Helms-AI/agent-bus/internal/bus"
 	"github.com/Helms-AI/agent-bus/internal/config"
@@ -19,9 +21,15 @@ import (
 	"github.com/Helms-AI/agent-bus/internal/plainenglish"
 	"github.com/Helms-AI/agent-bus/internal/secrets"
 	"github.com/Helms-AI/agent-bus/internal/version"
+	"github.com/Helms-AI/mcp-kit-go/audit"
+	"github.com/Helms-AI/mcp-kit-go/guards"
 )
 
-const MaxFrameBytes = 1024 * 1024
+const (
+	MaxFrameBytes = 1024 * 1024
+	// EnvReadOnly enables read-only MCP tool gating when set to true/1/yes.
+	EnvReadOnly = "AGENT_BUS_READ_ONLY"
+)
 
 var SupportedProtocolVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
 
@@ -39,13 +47,19 @@ type ServerOptions struct {
 	ServiceLogsFn      MCPToolFunc
 	UpdateCheckFn      MCPToolFunc
 	UpdateApplyFn      MCPToolFunc
+	// ReadOnly blocks mutating MCP tools regardless of request headers or environment.
+	ReadOnly bool
+	// AuditWriter records structured audit entries for MCP tool invocations.
+	// Defaults to audit.NopWriter{} when nil.
+	AuditWriter audit.Writer
 }
 
 // Server serves JSON-RPC 2.0 MCP tools and subscribable resources without subprocess spawning.
 type Server struct {
-	Tools     *ToolRegistry
-	Resources *ResourceRegistry
-	opts      ServerOptions
+	Tools       *ToolRegistry
+	Resources   *ResourceRegistry
+	opts        ServerOptions
+	auditWriter audit.Writer
 }
 
 // NewServer constructs an MCP Server initialized with all default Agent Bus tools and resources.
@@ -53,15 +67,77 @@ func NewServer(opts ServerOptions) *Server {
 	if opts.CWD == "" {
 		opts.CWD, _ = os.Getwd()
 	}
+	aw := opts.AuditWriter
+	if aw == nil {
+		aw = audit.NopWriter{}
+	}
 	tools := NewToolRegistry()
 	resources := NewResourceRegistry()
 	RegisterDefaultTools(tools, opts)
 	RegisterDefaultResources(resources, opts)
 	return &Server{
-		Tools:     tools,
-		Resources: resources,
-		opts:      opts,
+		Tools:       tools,
+		Resources:   resources,
+		opts:        opts,
+		auditWriter: aw,
 	}
+}
+
+func isToolReadOnly(def ToolDef) bool {
+	if def.Annotations == nil {
+		return false
+	}
+	ro, ok := def.Annotations["readOnlyHint"].(bool)
+	return ok && ro
+}
+
+func isEnvTruthy(v string) bool {
+	switch strings.TrimSpace(strings.ToLower(v)) {
+	case "1", "true", "yes":
+		return true
+	default:
+		return false
+	}
+}
+
+func headersFromMeta(meta map[string]any) http.Header {
+	h := make(http.Header)
+	if len(meta) == 0 {
+		return h
+	}
+	apply := func(k string, raw any) {
+		switch v := raw.(type) {
+		case string:
+			if strings.TrimSpace(v) != "" {
+				h.Set(k, v)
+			}
+		case bool:
+			if v {
+				h.Set(k, "true")
+			}
+		}
+	}
+	if nested, ok := meta["headers"].(map[string]any); ok {
+		for k, v := range nested {
+			apply(k, v)
+		}
+	}
+	for _, key := range []string{guards.ReadOnlyHeader, guards.RequestIDHeader} {
+		if raw, ok := meta[key]; ok {
+			apply(key, raw)
+		}
+	}
+	return h
+}
+
+func (s *Server) isReadOnlyCall(env map[string]string, headers http.Header) bool {
+	if s.opts.ReadOnly {
+		return true
+	}
+	if isEnvTruthy(env[EnvReadOnly]) {
+		return true
+	}
+	return guards.IsReadOnlyRequest(headers)
 }
 
 const baseConversationNorms = "Conversational norms: whenever answering or continuing an existing message (in a room or DM), use reply (which preserves thread and reply_to) so discussions stay grouped in threads instead of fragmented top-level sends. For lightweight non-noisy signals, use react (eyes when picking up or reviewing, thumbsup to agree/confirm, white_check_mark when done, rocket when shipped) rather than sending single-word chatter; retract with unreact and inspect with reactions. "
@@ -199,15 +275,77 @@ func (s *Server) HandleRequest(ctx context.Context, req RPCRequest, env map[stri
 		}
 		meta, _ := params["_meta"].(map[string]any)
 		runEnv := identity.IdentityEnvironment(meta, env)
-		out, isErr, err := def.Handler(ctx, runEnv, args)
-		if err != nil {
+		headers := headersFromMeta(meta)
+		reqID := guards.RequestIDFromHeader(headers)
+		if reqID == "" {
+			reqID = guards.NewRequestID()
+		}
+		readOnly := s.isReadOnlyCall(runEnv, headers)
+		isWrite := !isToolReadOnly(def)
+		caller := runEnv["AGENT_BUS_AGENT"]
+
+		if readOnly && isWrite {
+			msg := fmt.Sprintf("tool %q is blocked in read-only mode (%s / %s)", toolName, guards.ReadOnlyHeader, EnvReadOnly)
+			_ = s.auditWriter.Write(ctx, audit.Entry{
+				Timestamp: time.Now().UTC(),
+				RequestID: reqID,
+				Tool:      toolName,
+				Operation: toolName,
+				Caller:    caller,
+				ReadOnly:  true,
+				Write:     true,
+				Status:    audit.StatusBlocked,
+				Error:     msg,
+			})
 			return okResp(map[string]any{
-				"content": []map[string]any{{"type": "text", "text": secrets.ScrubText(err.Error())}},
+				"content": []map[string]any{{"type": "text", "text": msg}},
 				"isError": true,
 			})
 		}
+
+		start := time.Now()
+		out, isErr, err := def.Handler(ctx, runEnv, args)
+		durMS := time.Since(start).Milliseconds()
+		if err != nil {
+			errText := secrets.ScrubText(err.Error())
+			_ = s.auditWriter.Write(ctx, audit.Entry{
+				Timestamp:  time.Now().UTC(),
+				RequestID:  reqID,
+				Tool:       toolName,
+				Operation:  toolName,
+				Caller:     caller,
+				ReadOnly:   readOnly,
+				Write:      isWrite,
+				Status:     audit.StatusError,
+				DurationMS: durMS,
+				Error:      errText,
+			})
+			return okResp(map[string]any{
+				"content": []map[string]any{{"type": "text", "text": errText}},
+				"isError": true,
+			})
+		}
+		text := formatResultText(out)
+		status := audit.StatusOK
+		auditErr := ""
+		if isErr {
+			status = audit.StatusError
+			auditErr = secrets.ScrubText(text)
+		}
+		_ = s.auditWriter.Write(ctx, audit.Entry{
+			Timestamp:  time.Now().UTC(),
+			RequestID:  reqID,
+			Tool:       toolName,
+			Operation:  toolName,
+			Caller:     caller,
+			ReadOnly:   readOnly,
+			Write:      isWrite,
+			Status:     status,
+			DurationMS: durMS,
+			Error:      auditErr,
+		})
 		return okResp(map[string]any{
-			"content": []map[string]any{{"type": "text", "text": formatResultText(out)}},
+			"content": []map[string]any{{"type": "text", "text": text}},
 			"isError": isErr,
 		})
 	default:
