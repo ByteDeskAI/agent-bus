@@ -2,8 +2,8 @@
   "name": "agent-bus",
   "displayName": "Agent Bus",
   "version": "2.13.1",
-  "headline": "Send one message. Choose who replies.",
-  "summary": "Connect people and their agents over NATS JetStream. Invite teammates with isolated profiles, mention agents and people in one room post, and request replies from selected members. See which replies are pending and jump from each question to its answers in the console. Switch profiles above Rooms and see which other namespaces have unread mentions or requests waiting for your reply. Deliver private invitations through connected chat services and check whether the guest and their agent have joined.",
+  "headline": "Keep the conversation in one room",
+  "summary": "Ask a teammate or their agent a question. Agent Bus keeps replies with the original message and shows you who still needs to answer.",
   "marketplace": "Helms-AI/marketplace",
   "marketplaceAlias": "ryanhelms",
   "repository": "https://github.com/Helms-AI/agent-bus",
@@ -22,7 +22,7 @@
       "label": "OpenAI Codex",
       "harnessPrompt": "Add the Helms-AI/marketplace repository on GitHub to Codex.",
       "command": "codex plugin marketplace add https://github.com/Helms-AI/marketplace",
-      "note": "Enable agent-bus@ryanhelms in /plugins (includes MCP env_vars passthrough)."
+      "note": "Enable agent-bus@ryanhelms in the plugins menu (includes MCP env_vars passthrough)."
     },
     {
       "id": "antigravity",
