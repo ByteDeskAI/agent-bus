@@ -12,6 +12,7 @@ import {
   type SiteFooterLink,
   type SiteNavLink,
 } from '@helms-ai/ui';
+import { ProductIdentity } from '../organisms/ProductIdentity';
 import { GuideSearch, type SearchEntry } from '../organisms/GuideSearch';
 import type { PluginSiteConfig, PluginVersionMeta } from '../types';
 import { matchesSection, Shell } from './Shell';
@@ -174,6 +175,7 @@ export function GuideSite({
           extraFooterLinks={extraFooterLinks}
           heroExtraAction={heroExtraAction}
         />
+        {!isDocs && <ProductIdentity tag={meta.tag} />}
         {!isDocs && hasDocs && (
           <DocsSearchModal
             open={searchOpen}
