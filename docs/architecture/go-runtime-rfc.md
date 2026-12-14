@@ -6,8 +6,8 @@ status: stable
 tags: [architecture, go, runtime, crypto, protobuf, mcp, plugin, supervisor, v2.5]
 generated:
   by: process:codex
-  at: "2026-12-13T22:08:00Z"
-stale_after: "2027-06-13T22:08:00Z"
+  at: "2026-12-14T11:37:00Z"
+stale_after: "2027-06-14T11:37:00Z"
 ---
 
 # Agent Bus Go v2 Runtime Architecture (`v2.12.1`)
@@ -96,6 +96,13 @@ Every pull request and push to `main` passes these automated checks (`.github/wo
 Both `.rules/config.json` and `site/deploy.config.json` select the public `plugin-full` pack from [ryanhelms/rulebook-global-hub](https://github.com/ryanhelms/rulebook-global-hub). Review the commit and file hashes in `.rules/hub-lock.json` when refreshing the pack. Keep local overrides under `.rules/`.
 
 Rulebook uses `"claudeShim": "rules"` in `.rules/config.json` to import `AGENTS.md` through `.claude/rules/rulebook-agent-instructions.md`. This keeps Claude's project instructions available without generating a root `CLAUDE.md` that triggers a plugin warning. Run `node .rules/sync.mjs` after editing the canonical rules. The handwritten `.claude/CLAUDE.md` stays separate from the generated files.
+
+### Coverage in CI
+
+Run the complete regression suites with the NATS integration binary available. Node and Console coverage use V8 and include production files that the tests never import. The documentation site keeps its existing 96% thresholds, including for lines, statements, functions, and branches.
+
+The coverage check compares covered and total counts before rounding. Node, Go, and Console must each reach at least 80% for lines, statements, functions, and branches independently. The Go coverage report uses one cross-package profile to count statements, executable lines, and entered functions. A second Go regression run uses a compiler overlay to record condition outcomes, logical short circuits in conditions, range exits, and switch and select arms. Sources outside the current platform build count as uncovered until their execution is measured. The probe runs only in tests, and the overlay leaves the checkout and released binary intact.
+
 
 ### Match the marketplace launcher to a signed release
 

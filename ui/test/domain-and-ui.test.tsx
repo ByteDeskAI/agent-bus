@@ -4,7 +4,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { busApi } from '../src/api/client';
 import {
+  allowedExtensionActions,
   avatarHostOf,
+  canOperatorAck,
+  canUnquarantineInUi,
+  directPeers,
+  formatAbsoluteTime,
+  scopeKeyOf,
+  unreadPriorityCount,
+  unreadRoomCount,
   roomSenders,
   buildHashRoute,
   extensionLight,
@@ -38,7 +46,7 @@ import {
   type ComposerProps,
   type ComposerSubmitPayload,
 } from '../src/organisms/Composer';
-import { ExtensionDetail, type ExtensionAction } from '../src/organisms/ExtensionDetail';
+import { ExtensionDetail, type ExtensionAction, type ExtensionDetailProps } from '../src/organisms/ExtensionDetail';
 import { KillSwitchBanner } from '../src/organisms/KillSwitchBanner';
 import { ToastStack } from '../src/organisms/ToastStack';
 import {
@@ -116,6 +124,86 @@ describe('domain selectors', () => {
     expect(priorityOf({ marker: 'PROGRESS', needs: 'answer', timedOut: false })).toBe('actionable');
     expect(priorityOf({ marker: 'PROGRESS', needs: 'none', timedOut: false })).toBe('info');
     expect(priorityOf({ marker: 'NOTE', needs: 'none', timedOut: true })).toBe('control');
+  });
+
+  it('preserves legacy and namespace-scoped links while ignoring incomplete selections', () => {
+    const room = parseHashRoute('#/trace/room/ops%2Fnight?sel=room%3Aops%2Fnight&empty=');
+    expect(room.trace).toEqual({ kind: 'room', name: 'ops/night' });
+    expect(scopeKeyOf(room.trace)).toBe('room:ops/night');
+    expect(buildHashRoute(room)).toBe('#/room/ops%2Fnight?sel=room%3Aops%2Fnight');
+    const peer = parseHashRoute('#/namespace/dev/direct/agent%3Aworker?sel=peer%3Aagent%3Aworker');
+    expect(peer.connectionId).toBe('dev');
+    expect(scopeKeyOf(peer.trace)).toBe('direct:agent:worker');
+    expect(buildHashRoute(peer)).toBe('#/namespace/dev/direct/agent%3Aworker?sel=peer%3Aagent%3Aworker');
+    expect(parseHashRoute('#/peers?sel=enroll%3Arequest').selection).toEqual({ kind: 'enroll', id: 'request' });
+    expect(parseHashRoute('#/peers').tab).toBe('agents');
+    expect(parseHashRoute('#/direct').trace).toEqual({ kind: 'inbox' });
+    expect(parseHashRoute('#/room/%ZZ?sel=extension%3A')).toMatchObject({
+      trace: { kind: 'room', name: '%ZZ' }, selection: null,
+    });
+    expect(parseHashRoute('#/requests?sel=unsupported%3Arequest').selection).toBeNull();
+    expect(buildHashRoute(parseHashRoute('#/timeouts?sel=record%3Arow'))).toBe('#/timeouts?sel=record%3Arow');
+    expect(buildHashRoute(parseHashRoute('#/extensions?sel=extension%3Asink'))).toBe('#/extensions?sel=extension%3Asink');
+  });
+
+  it('orders direct conversations by latest activity and counts unread messages per peer', () => {
+    const older = '2026-12-11T01:13:00Z';
+    const newer = '2026-12-11T01:17:00Z';
+    const envelopes = [
+      mkEnv({ id: 'inbound', from: 'review-agent', fromAlias: 'Reviewer', to: 'self', room: '', ts: older }),
+      mkEnv({ id: 'outbound', from: 'self', to: 'review-agent', room: '', handled: true, ts: newer }),
+      mkEnv({ id: 'late-old', from: 'review-agent', fromAlias: 'Reviewer', to: 'self', room: '', ts: older }),
+      mkEnv({ id: 'second-peer', from: 'build-agent', fromAlias: 'Builder', to: 'self', room: '', ts: newer }),
+      mkEnv({ id: 'room-post', from: 'room-agent', ts: newer }),
+      mkEnv({ id: 'room-question', marker: 'QUESTION', ts: newer }),
+      mkEnv({ id: 'room-handled', marker: 'QUESTION', handled: true, ts: newer }),
+    ];
+    expect(directPeers(envelopes, [], 'self')).toEqual([
+      { peer: 'build-agent', label: 'Builder', unread: 1, lastTs: newer },
+      { peer: 'review-agent', label: 'Reviewer', unread: 2, lastTs: newer },
+    ]);
+    expect(filterEnvelopesByScope(envelopes, { kind: 'direct', peer: 'review-agent' }, [], []).map((env) => env.id))
+      .toEqual(['inbound', 'outbound', 'late-old']);
+    expect(unreadRoomCount(envelopes, 'schema-migrations')).toBe(2);
+    expect(unreadPriorityCount(envelopes)).toBe(1);
+  });
+
+  it('only enables acknowledgement for an unread direct message in the active operator mailbox', () => {
+    const operator = { handle: 'reviewer' };
+    const direct = mkEnv({ id: 'request', to: 'self', room: '', needs: 'ack' });
+    expect(canOperatorAck(direct, operator, 'self')).toBe(true);
+    expect(canOperatorAck(direct, null, 'self')).toBe(false);
+    expect(canOperatorAck(direct, operator, null)).toBe(false);
+    expect(canOperatorAck(direct, operator, 'other')).toBe(false);
+    expect(canOperatorAck({ ...direct, handled: true }, operator, 'self')).toBe(false);
+    expect(canOperatorAck({ ...direct, room: 'operations' }, operator, 'self')).toBe(true);
+    expect(canOperatorAck({ ...direct, to: 'operations', room: 'operations' }, operator, 'operations')).toBe(false);
+  });
+
+  it('distinguishes a recoverable extension pause from an integrity failure', () => {
+    expect(allowedExtensionActions(mkExt({ state: 'running' }))).toMatchObject({ canPause: true, canRestart: true });
+    expect(allowedExtensionActions(mkExt({ state: 'degraded', supervised: false })).canRestart).toBe(false);
+    expect(allowedExtensionActions(mkExt({ state: 'ready', enabled: false })).canRestart).toBe(false);
+    expect(allowedExtensionActions(mkExt({ state: 'backoff' }))).toMatchObject({ canPause: true, canRestart: false });
+    expect(allowedExtensionActions(mkExt({ state: 'paused' })).canResume).toBe(true);
+    expect(allowedExtensionActions(mkExt({ state: 'quarantined' })).showUnquarantine).toBe(true);
+    expect(allowedExtensionActions(mkExt({ state: 'starting' }))).toEqual({
+      canPause: false, canRestart: false, canResume: false, showUnquarantine: false,
+    });
+    expect(canUnquarantineInUi('temporary worker failure')).toBe(true);
+    expect(canUnquarantineInUi(' signature check failed ')).toBe(false);
+    expect(canUnquarantineInUi('   ')).toBe(false);
+    expect(canUnquarantineInUi(null)).toBe(false);
+  });
+
+  it('uses local clock time and adds a date only outside the current day', () => {
+    const now = new Date(2026, 11, 11, 12);
+    expect(formatAbsoluteTime('2026-12-11T08:03:00', now)).toBe('08:03');
+    expect(formatAbsoluteTime('2026-11-11T18:07:00', now)).toBe('Nov 11, 18:07');
+    expect(formatAbsoluteTime('2025-12-11T09:08:00', now)).toBe('Dec 11, 09:08');
+    expect(formatAbsoluteTime('2026-12-10T09:08:00', now)).toBe('Dec 10, 09:08');
+    expect(formatAbsoluteTime('invalid', now)).toBe('');
+    expect(formatAbsoluteTime(null, now)).toBe('');
   });
 
   it('round-trips chat routes with selection and params', () => {
@@ -376,6 +464,73 @@ describe('ExtensionDetail', () => {
     expect(restart.disabled).toBe(false);
     expect(restart.getAttribute('aria-busy')).not.toBe('true');
   });
+
+  function detailProps(extension: ExtensionRecord): ExtensionDetailProps {
+    return {
+      extension, supervisorCount: 2, detailStatus: 'ready',
+      detail: { name: extension.name, health: {}, dlq: [] }, detailError: null,
+      logsState: { name: null, status: 'ready', data: null, error: null },
+      mode: 'operator', isBusy: () => false,
+      onRetry: vi.fn(), onLoadLogs: vi.fn(), onPause: vi.fn(), onResume: vi.fn(), onRestart: vi.fn(), onUnquarantine: vi.fn(),
+    };
+  }
+
+  it('allows confirmed recovery from a transient quarantine and directs integrity failures to the CLI', () => {
+    const props = detailProps(mkExt({ state: 'quarantined', lastError: 'temporary worker failure' }));
+    const view = render(<ExtensionDetail {...props} />);
+    fireEvent.click(view.getByRole('button', { name: 'Unquarantine' }));
+    expect(view.getByText('Unquarantine ext-a?')).toBeTruthy();
+    expect(props.onUnquarantine).not.toHaveBeenCalled();
+    fireEvent.click(view.getByRole('button', { name: 'Unquarantine' }));
+    expect(props.onUnquarantine).toHaveBeenCalledExactlyOnceWith('ext-a');
+
+    view.rerender(<ExtensionDetail {...props} extension={mkExt({ state: 'quarantined', lastError: 'manifest digest mismatch' })} />);
+    expect(view.queryByRole('button', { name: 'Unquarantine' })).toBeNull();
+    expect(view.getByText(/Integrity quarantine must be cleared/)).toBeTruthy();
+    expect(view.getByRole('button', { name: 'Copy unquarantine command' })).toBeTruthy();
+
+    view.rerender(<ExtensionDetail {...props} extension={mkExt({ state: 'quarantined' })} />);
+    expect(view.getByText(/Quarantine reason is unknown/)).toBeTruthy();
+    view.rerender(<ExtensionDetail {...props} mode="readonly" />);
+    expect(view.queryByRole('button', { name: 'Unquarantine' })).toBeNull();
+    expect(view.queryByText('Logs')).toBeNull();
+  });
+
+  it('shows dead-letter details and loads only the selected operator log', async () => {
+    const props = detailProps(mkExt({
+      state: 'paused', releaseTag: 'v1.0.1', supervisorId: 'fixture-supervisor', rooms: ['review'],
+      markers: ['QUESTION'], restartsTotal: 2, consecutiveFailures: 1, nextRetryAt: '2026-12-11T01:13:00Z',
+    }));
+    const detail = {
+      name: 'ext-a', health: { Delivered: '23', 'Last error': 'route_timeout' },
+      dlq: [{ id: null, seq: 37, error: 'delivery timed out', at: '2026-12-11T01:13:00Z', attempts: 3 }],
+      metrics: Array.from({ length: 7 }, (_, index) => ({ name: 'handled.total_' + index, value: index })),
+    };
+    const view = render(<ExtensionDetail {...props} detail={detail} />);
+    expect(view.getByText('v1.0.1')).toBeTruthy();
+    expect(view.getByText('fixture-supervisor')).toBeTruthy();
+    expect(view.getByText('1 more metrics')).toBeTruthy();
+    expect(view.getByRole('table', { name: 'Dead letters for ext-a' })).toBeTruthy();
+    expect(view.getByText('delivery timed out')).toBeTruthy();
+    fireEvent.click(view.getByRole('button', { name: 'Resume' }));
+    expect(props.onResume).toHaveBeenCalledExactlyOnceWith('ext-a');
+
+    fireEvent.click(view.getByText('Logs'));
+    await waitFor(() => expect(props.onLoadLogs).toHaveBeenCalledExactlyOnceWith('ext-a'));
+    view.rerender(<ExtensionDetail {...props} detail={detail} logsState={{
+      name: 'ext-a', status: 'error', data: null, error: 'Supervisor unavailable',
+    }} />);
+    expect(view.getByText('Supervisor unavailable')).toBeTruthy();
+    fireEvent.click(view.getByRole('button', { name: 'Try again' }));
+    expect(props.onLoadLogs).toHaveBeenCalledTimes(2);
+
+    view.rerender(<ExtensionDetail {...props} detail={detail} logsState={{
+      name: 'ext-a', status: 'ready', error: null,
+      data: { name: 'ext-a', source: 'worker', supervisorId: null, fsmState: 'paused', lines: ['Waiting for operator'] },
+    }} />);
+    expect(view.getByText('Waiting for operator')).toBeTruthy();
+  });
+
 });
 
 describe('molecules', () => {

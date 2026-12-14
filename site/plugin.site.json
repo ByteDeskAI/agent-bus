@@ -51,7 +51,7 @@
     {
       "kind": "command",
       "name": "/bus-setup",
-      "summary": "Configure embedded TLS NATS JetStream, local offline mode, or external shared team broker with env-referenced auth."
+      "summary": "Configure embedded TLS NATS JetStream, local offline mode, or an external team broker with environment-based authentication and shared connections."
     },
     {
       "kind": "command",
@@ -66,7 +66,7 @@
     {
       "kind": "command",
       "name": "/bus-room",
-      "summary": "Invite a remote teammate by workspace and name through a connected service. See pending invitations separately from joined members in the room console."
+      "summary": "Invite a remote teammate by workspace and name through a connected service. See the room topic and distinguish pending invitations from joined members."
     },
     {
       "kind": "command",

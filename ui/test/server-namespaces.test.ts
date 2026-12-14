@@ -1,12 +1,12 @@
 // @vitest-environment node
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { request } from 'node:http';
+import { request, type IncomingHttpHeaders } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ATTENTION_REF } from '../server/attention';
 import { buildBusChildEnv, CliBusSource } from '../server/bus-source';
-import { loadConfig, type UiServerConfig } from '../server/config';
+import { loadConfig, resolveRequestOperator, type UiServerConfig } from '../server/config';
 import { createUiHttpServer } from '../server/http';
 import { NamespaceBridges, type NamespaceDirectory } from '../server/namespaces';
 
@@ -52,6 +52,55 @@ describe('trusted console connections', () => {
     expect(loadConfig({ AGENT_BUS_UI_PROFILES: 'solo' }).profile).toBe('solo');
   });
 
+  it('validates listener options, applies polling minimums, and normalizes the configured operator', () => {
+    const config = loadConfig({
+      AGENT_BUS_UI_MODE: ' OPERATOR ', PORT: '0', HOST: ' ', AGENT_BUS_BIN: ' ',
+      AGENT_BUS_OPERATOR_HANDLE: ' Reviewer ', AGENT_BUS_OPERATOR_NAME: ' ',
+      AGENT_BUS_OPERATOR_EMAIL: ' reviewer@example.test ',
+      AGENT_BUS_UI_POLL_MS: '12', AGENT_BUS_UI_WIRETAP_POLL_MS: '1', AGENT_BUS_UI_DOCTOR_THROTTLE_MS: 'invalid',
+      AGENT_BUS_UI_PUBLIC_DIR: join(dir, 'public'),
+    }, join(dir, 'fallback'));
+    expect(config).toMatchObject({
+      port: 0, host: '127.0.0.1', busBin: 'agent-bus', mode: 'operator',
+      configuredOperator: { handle: 'reviewer', name: 'reviewer', email: 'reviewer@example.test' },
+      pollIntervalMs: 1500, wiretapPollMs: 300, doctorMinIntervalMs: 5000,
+      publicDir: join(dir, 'public'),
+    });
+    expect(loadConfig({ AGENT_BUS_UI_DOCTOR_THROTTLE_MS: '250' }, join(dir, 'fallback')))
+      .toMatchObject({ doctorMinIntervalMs: 2000, publicDir: join(dir, 'fallback') });
+
+    for (const port of ['-1', '65536', '2.5', 'unavailable']) {
+      expect(() => loadConfig({ PORT: port })).toThrow('Invalid PORT');
+    }
+    expect(() => loadConfig({ AGENT_BUS_UI_MODE: 'write' })).toThrow('Invalid AGENT_BUS_UI_MODE');
+    expect(() => loadConfig({ AGENT_BUS_PROFILE: '../review' })).toThrow('Invalid AGENT_BUS_PROFILE');
+    expect(() => loadConfig({ ...actor, AGENT_BUS_OPERATOR_NAME: 'Reviewer\nInjected' })).toThrow('Invalid AGENT_BUS_OPERATOR_NAME');
+  });
+
+  it('uses the trusted proxy identity only when both the handle and optional display name are valid', () => {
+    const configured = loadConfig({
+      ...actor, AGENT_BUS_UI_TRUST_PROXY: '1',
+      AGENT_BUS_UI_OPERATOR_HEADER: 'X-Reader', AGENT_BUS_UI_OPERATOR_NAME_HEADER: 'X-Reader-Name',
+    });
+    expect(resolveRequestOperator(configured, { 'x-reader': [' Guest ', 'different'], 'x-reader-name': ['Guest Name', 'different'] }))
+      .toEqual({ handle: 'guest', name: 'Guest Name' });
+    expect(resolveRequestOperator(configured, { 'x-reader': 'guest' })).toEqual({ handle: 'guest', name: 'guest' });
+    expect(resolveRequestOperator(configured, { 'x-reader': 'guest', 'x-reader-name': 'guest\rnot allowed' }))
+      .toEqual(configured.configuredOperator);
+    expect(resolveRequestOperator(configured, { 'x-reader': 'invalid handle' })).toEqual(configured.configuredOperator);
+
+    const proxyOnly = loadConfig({
+      AGENT_BUS_UI_MODE: 'operator', AGENT_BUS_UI_TRUST_PROXY: '1',
+      AGENT_BUS_UI_OPERATOR_HEADER: 'x-reader', AGENT_BUS_UI_OPERATOR_NAME_HEADER: 'invalid name',
+    });
+    expect(resolveRequestOperator(proxyOnly, {})).toBeNull();
+    expect(resolveRequestOperator(proxyOnly, { 'x-reader': 'guest', 'invalid name': 'ignored' }))
+      .toEqual({ handle: 'guest', name: 'guest' });
+    expect(() => loadConfig({
+      AGENT_BUS_UI_MODE: 'operator', AGENT_BUS_UI_TRUST_PROXY: '1', AGENT_BUS_UI_OPERATOR_HEADER: 'invalid header',
+    })).toThrow('requires AGENT_BUS_OPERATOR_HANDLE');
+  });
+
   it('binds each CLI and MCP environment to its own root, profile and operator session', () => {
     const env = settings();
     const config = loadConfig(env);
@@ -72,6 +121,45 @@ describe('trusted console connections', () => {
       expect(proxy['AGENT_BUS_SESSION_ID']).toBe(`ui-operator-${connection.profile}:someone`);
     }
     expect(env).toEqual(settings());
+  });
+
+  it('keeps proxy-only profile reads anonymous and isolates attributed child sessions', () => {
+    const env = {
+      ...settings(),
+      AGENT_BUS_UI_TRUST_PROXY: '1',
+      AGENT_BUS_UI_OPERATOR_HEADER: 'x-reader',
+    };
+    const config = loadConfig({ ...env, AGENT_BUS_OPERATOR_HANDLE: undefined });
+    const child = buildBusChildEnv(config, env);
+    expect(child).toMatchObject({ AGENT_BUS_NO_REGISTER: '1', AGENT_BUS_PROFILE: 'two' });
+    for (const key of ['AGENT_BUS_ACTOR_KIND', 'AGENT_BUS_OPERATOR_HANDLE', 'AGENT_BUS_SESSION_ID']) {
+      expect(child[key]).toBeUndefined();
+    }
+
+    const attributed = buildBusChildEnv(config, env, {
+      AGENT_BUS_ACTOR_KIND: 'operator',
+      AGENT_BUS_OPERATOR_HANDLE: 'guest',
+      AGENT_BUS_HOST: 'console-host',
+    });
+    expect(attributed).toMatchObject({
+      AGENT_BUS_ACTOR_KIND: 'operator',
+      AGENT_BUS_OPERATOR_HANDLE: 'guest',
+      AGENT_BUS_HOST: 'console-host',
+      AGENT_BUS_SESSION_ID: 'ui-operator-two:guest',
+    });
+    expect(attributed['AGENT_BUS_NO_REGISTER']).toBeUndefined();
+  });
+
+  it('passes the configured operator email only to that operator and replaces a blank session pin', () => {
+    const env = { ...settings(), AGENT_BUS_OPERATOR_EMAIL: 'reader@example.test', AGENT_BUS_SESSION_ID: ' ' };
+    const config = loadConfig(env);
+    expect(buildBusChildEnv(config, env)).toMatchObject({
+      AGENT_BUS_OPERATOR_EMAIL: 'reader@example.test',
+      AGENT_BUS_SESSION_ID: 'ui-operator-two:reader',
+    });
+    const guest = buildBusChildEnv(config, env, { AGENT_BUS_OPERATOR_HANDLE: 'guest' });
+    expect(guest['AGENT_BUS_OPERATOR_EMAIL']).toBeUndefined();
+    expect(guest['AGENT_BUS_SESSION_ID']).toBe('ui-operator-two:guest');
   });
 
   it('prevents room names from overriding the CLI fallback profile', async () => {
@@ -100,11 +188,13 @@ describe('trusted console connections', () => {
 interface Reply {
   readonly status: number;
   readonly body: string;
+  readonly headers: IncomingHttpHeaders;
 }
 
 interface Fixture {
   readonly read: (path: string, actor?: string) => Promise<Reply>;
   readonly post: (path: string, payload: object) => Promise<Reply>;
+  readonly raw: (method: string, path: string, payload?: string) => Promise<Reply>;
   readonly commands: string[];
   readonly close: () => Promise<void>;
 }
@@ -144,13 +234,13 @@ async function launch(config: UiServerConfig): Promise<Fixture> {
   await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Missing test port');
-  const call = (path: string, actor?: string, payload?: object): Promise<Reply> => new Promise((resolve, reject) => {
+  const call = (method: string, path: string, actor?: string, payload?: string): Promise<Reply> => new Promise((resolve, reject) => {
     const req = request({
-      hostname: '127.0.0.1', port: address.port, method: payload ? 'POST' : 'GET',
+      hostname: '127.0.0.1', port: address.port, method,
       path, headers: actor ? { 'x-reader': actor } : {}, agent: false,
     }, res => {
       let body = '';
-      const complete = (): void => resolve({ status: res.statusCode ?? 0, body });
+      const complete = (): void => resolve({ status: res.statusCode ?? 0, body, headers: res.headers });
       res.setEncoding('utf8');
       res.on('data', (chunk: string) => {
         body += chunk;
@@ -163,10 +253,13 @@ async function launch(config: UiServerConfig): Promise<Fixture> {
       res.on('error', reject);
     });
     req.on('error', reject);
-    req.end(payload && JSON.stringify(payload));
+    req.end(payload);
   });
   return {
-    commands, read: call, post: (path, payload) => call(path, undefined, payload),
+    commands,
+    read: (path, actor) => call('GET', path, actor),
+    post: (path, payload) => call('POST', path, undefined, JSON.stringify(payload)),
+    raw: (method, path, payload) => call(method, path, undefined, payload),
     close: async () => {
       await bridges.stop();
       await new Promise<void>(done => server.close(() => done()));
@@ -175,6 +268,73 @@ async function launch(config: UiServerConfig): Promise<Fixture> {
 }
 
 describe('console namespace HTTP API', () => {
+  it('rejects malformed action bodies before dispatch and accepts an empty protocol reload body', async () => {
+    const fixture = await launch(loadConfig(settings()));
+    try {
+      const action = '/api/namespaces/one/actions/protocol_reload';
+      for (const [body, error] of [
+        ['{', 'Invalid JSON body'],
+        ['null', 'JSON object body expected'],
+        ['[]', 'JSON object body expected'],
+        ['"text"', 'JSON object body expected'],
+      ]) {
+        const response = await fixture.raw('POST', action, body);
+        expect(response.status).toBe(400);
+        expect(JSON.parse(response.body)).toEqual({ ok: false, code: 'invalid_json', error });
+        expect(response.headers['cache-control']).toBe('no-store');
+      }
+      expect(fixture.commands).toEqual([]);
+      const empty = await fixture.raw('POST', action, ' ');
+      expect(empty.status).toBe(200);
+      expect(JSON.parse(empty.body)).toMatchObject({ ok: true });
+      expect(fixture.commands).toEqual(['one/protocol']);
+    } finally {
+      await fixture.close();
+    }
+  });
+
+  it('keeps API failures out of static responses and caches only assets', async () => {
+    const publicDir = join(dir, 'public');
+    mkdirSync(join(publicDir, 'assets'), { recursive: true });
+    writeFileSync(join(publicDir, 'index.html'), '<title>Fixture Console</title>');
+    writeFileSync(join(publicDir, 'assets', 'console.mjs'), 'export const fixture = true;');
+    writeFileSync(join(publicDir, 'metadata.bin'), Buffer.from([0, 1, 2]));
+    const fixture = await launch({ ...loadConfig(settings()), publicDir });
+    try {
+      const index = await fixture.read('/');
+      expect(index.status).toBe(200);
+      expect(index.body).toBe('<title>Fixture Console</title>');
+      expect(index.headers).toMatchObject({
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+      });
+      const asset = await fixture.read('/assets/console.mjs');
+      expect(asset.status).toBe(200);
+      expect(asset.headers).toMatchObject({
+        'content-type': 'application/javascript; charset=utf-8',
+        'cache-control': 'public, max-age=31536000, immutable',
+      });
+      expect((await fixture.read('/metadata.bin')).headers['content-type']).toBe('application/octet-stream');
+      expect((await fixture.read('/assets')).status).toBe(404);
+      expect((await fixture.raw('HEAD', '/')).body).toBe('');
+
+      for (const [method, path, status, code] of [
+        ['GET', '/api/missing', 404, 'unknown_endpoint'],
+        ['GET', '/api/namespaces/one/extensions/%ZZ/detail', 400, 'invalid_path'],
+        ['POST', '/api/namespaces/one/actions/%ZZ', 400, 'invalid_path'],
+        ['DELETE', '/api/state', 405, 'method_not_allowed'],
+      ] as const) {
+        const reply = await fixture.raw(method, path);
+        expect(reply.status).toBe(status);
+        expect(JSON.parse(reply.body)).toMatchObject({ ok: false, code });
+        expect(reply.headers['content-type']).toMatch(/^application\/json/);
+      }
+      expect(fixture.commands).toEqual([]);
+    } finally {
+      await fixture.close();
+    }
+  });
+
   it('projects only verified, unhandled personal room metadata for the bound operator', async () => {
     const f = await launch(loadConfig({ ...settings(), AGENT_BUS_UI_TRUST_PROXY: '1', AGENT_BUS_UI_OPERATOR_HEADER: 'x-reader' }));
     try {

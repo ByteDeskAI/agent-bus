@@ -565,6 +565,85 @@ describe('NatsKvClient & NatsConnectionPool (lib/kv-nats.mjs)', () => {
     assert.equal(closes, 4);
   });
 
+  it('clears a failed shared open so the next acquire can recover', async () => {
+    const config = { servers: ['nats://127.0.0.1:4222'], namespace: 'pool-test' };
+    const opening = Promise.withResolvers();
+    const unavailable = new Error('fixture broker unavailable');
+    let opens = 0;
+    let closes = 0;
+    const recovered = { nc: { isClosed: () => false }, async close() { closes += 1; } };
+    const pool = new NatsConnectionPool({
+      async open() {
+        opens += 1;
+        if (opens === 1) return opening.promise;
+        return recovered;
+      },
+    });
+    const waiting = Promise.allSettled([pool.acquire(config), pool.acquire(config)]);
+    assert.equal(pool.refCount(pool.keyFor(config)), 2);
+    opening.reject(unavailable);
+    assert.deepEqual(await waiting, [
+      { status: 'rejected', reason: unavailable }, { status: 'rejected', reason: unavailable },
+    ]);
+    assert.equal(opens, 1);
+    assert.equal(pool.size, 0);
+
+    const current = await pool.acquire(config);
+    assert.equal(current.conn, recovered);
+    assert.equal(opens, 2);
+    await current.close();
+    assert.equal(closes, 1);
+    assert.equal(pool.size, 0);
+  });
+
+  for (const operation of ['closeAll', 'release']) it(`closes a late NATS connection once when ${operation} races with opening`, async () => {
+    const config = { servers: ['nats://127.0.0.1:4222'], namespace: 'pool-test' };
+    const opening = Promise.withResolvers();
+    let closeCalls = 0;
+    const pool = new NatsConnectionPool({ open: () => opening.promise });
+    const key = pool.keyFor(config);
+    const owner = pool.acquire(config);
+    const waiting = pool.acquire(config);
+    const outcomes = Promise.allSettled([owner, waiting]);
+    const shutdown = operation === 'closeAll'
+      ? pool.closeAll()
+      : Promise.all([pool.release(key), pool.release(key)]);
+    assert.equal(pool.size, 0);
+    opening.resolve({ nc: {}, async close() { closeCalls += 1; } });
+    await shutdown;
+    for (const outcome of await outcomes) {
+      assert.equal(outcome.status, 'rejected');
+      assert.equal(outcome.reason.code, 'pool_closed');
+    }
+    assert.equal(closeCalls, 1);
+  });
+
+  it('keeps late releases from an obsolete connection away from its replacement', async () => {
+    const config = { servers: ['nats://127.0.0.1:4222'], namespace: 'pool-test' };
+    let firstClosed = false;
+    let firstCloseCalls = 0;
+    let secondCloseCalls = 0;
+    const first = { nc: { isClosed: () => firstClosed }, async close() { firstCloseCalls += 1; } };
+    const second = { nc: { isClosed: () => false }, async close() { secondCloseCalls += 1; } };
+    const pool = new NatsConnectionPool({ open: async () => firstClosed ? second : first });
+    const old = await pool.acquire(config);
+    assert.equal(old.conn, first);
+    firstClosed = true;
+    const current = await pool.acquire(config);
+    assert.equal(current.conn, second);
+    assert.equal(current.key, old.key);
+    assert.equal(pool.refCount(current.key), 1);
+    await old.release();
+    assert.equal(firstCloseCalls, 0);
+    assert.equal(secondCloseCalls, 0);
+    assert.equal(pool.refCount(current.key), 1);
+    await current.close();
+    await current.release();
+    await pool.release(current.key);
+    assert.equal(secondCloseCalls, 1);
+    assert.equal(pool.size, 0);
+  });
+
   it('paginates listKvKeys and performs CAS & watch against fakeJetStream', async () => {
     const fake = fakeJetStream({ pageSize: 2 });
     const conn = await fake.open();
@@ -590,6 +669,184 @@ describe('NatsKvClient & NatsConnectionPool (lib/kv-nats.mjs)', () => {
     await sleep(10);
     sub.close();
     assert.ok(watched.includes('items.k1'));
+  });
+
+  it('filters and deduplicates paginated stream metadata and surfaces listing errors', async () => {
+    const pages = [
+      { total: 6, state: { subjects: {
+        '$KV.REVIEW.room.one': 1, '$KV.OTHER.room.one': 1, '$KV.REVIEW.roommate.two': 1,
+      } } },
+      { total: 6, state: { subjects: { '$KV.REVIEW.room.one': 1, '$KV.REVIEW.room.two': 1 } } },
+      { total: 6, state: {} },
+    ];
+    const offsets = [];
+    const connection = {
+      async request(subject, data, options) {
+        assert.equal(subject, '$JS.API.STREAM.INFO.KV_REVIEW');
+        assert.deepEqual(options, { timeout: 250 });
+        const request = JSON.parse(data.toString());
+        assert.equal(request.subjects_filter, '$KV.REVIEW.room.>');
+        offsets.push(request.offset);
+        const page = pages.shift();
+        assert.ok(page, 'unexpected extra listing page');
+        return { json: () => page };
+      },
+    };
+    assert.deepEqual(await listKvKeys(connection, 'REVIEW', 'room', { timeoutMs: 250 }), ['room.one', 'room.two']);
+    assert.deepEqual(offsets, [0, 3, 5]);
+    await assert.rejects(listKvKeys(null, 'REVIEW'), { code: 'bad_config' });
+    await assert.rejects(listKvKeys(connection, 'REVIEW.OTHER'), { code: 'bad_config' });
+    await assert.rejects(listKvKeys(connection, 'REVIEW', 42), { code: 'bad_config' });
+    const refusal = { async request() { return { json: () => ({ error: { description: 'Read denied' } }) }; } };
+    await assert.rejects(listKvKeys(refusal, 'REVIEW'), { code: 'kv_list', message: 'Read denied' });
+    const noDetail = { async request() { return { json: () => ({ error: {} }) }; } };
+    await assert.rejects(listKvKeys(noDetail, 'REVIEW'), { code: 'kv_list', message: 'Could not list keys in bucket "REVIEW"' });
+  });
+
+  it('retries ambiguous KV writes only when the observed revision changes', async () => {
+    let row = { revision: 5, value: Buffer.from('{"count":5}'), operation: 'PUT' };
+    const unavailable = new Error('write response lost');
+    const attempted = [];
+    const kv = {
+      async get() { return row; },
+      async update(key, bytes, revision) {
+        attempted.push({ key, revision, count: JSON.parse(bytes.toString()).count });
+        if (attempted.length === 1) {
+          row = { revision: 6, value: Buffer.from('{"count":9}'), operation: 'PUT' };
+          throw unavailable;
+        }
+        row = { revision: 7, value: bytes, operation: 'PUT' };
+        return row.revision;
+      },
+    };
+    const client = new NatsKvClient({ kv, bucket: 'TEST_BUCKET' });
+    assert.deepEqual(await client.cas('counter', current => ({ count: current.count + 1 })), {
+      changed: true, rev: 7, value: { count: 10 },
+    });
+    assert.deepEqual(attempted, [
+      { key: 'counter', revision: 5, count: 6 },
+      { key: 'counter', revision: 6, count: 10 },
+    ]);
+    assert.deepEqual(await client.cas('counter', () => undefined), {
+      changed: false, rev: 7, value: { count: 10 },
+    });
+    assert.equal(attempted.length, 2);
+
+    kv.update = async () => { throw unavailable; };
+    await assert.rejects(client.cas('counter', () => ({ count: 20 })), error => error === unavailable);
+    kv.update = async () => { throw new Error('wrong last sequence'); };
+    await assert.rejects(client.cas('counter', () => ({ count: 20 }), { retries: 2 }), { code: 'kv_conflict' });
+    await assert.rejects(client.cas('counter', null), { code: 'bad_config' });
+    await assert.rejects(client.cas('counter', () => undefined, { retries: 0 }), { code: 'bad_config' });
+  });
+
+  it('bounds JSON payloads, respects tombstones, and falls back to purge-only buckets', async () => {
+    const row = { revision: 3, value: Buffer.from('{"body":"too big"}'), operation: 'PUT' };
+    const purged = [];
+    const kv = {
+      async get() { return row; },
+      async purge(key) { purged.push(key); },
+      async put() { assert.fail('oversize write reached bucket'); },
+    };
+    const client = new NatsKvClient({ bucket: 'TEST_BUCKET', kv, maxBytes: 12 });
+    await assert.rejects(client.getJson('row'), { code: 'kv_too_large' });
+    await assert.rejects(client.putJson('row', 'éééééé'), { code: 'kv_too_large' });
+    for (const operation of ['DEL', 'PURGE']) {
+      row.operation = operation;
+      assert.deepEqual(await client.getJson('row'), { rev: 0, value: null });
+    }
+    await client.delete('row');
+    await client.delete('old', { purge: true });
+    assert.deepEqual(purged, ['row', 'old']);
+
+    const readonly = new NatsKvClient({ bucket: 'TEST_BUCKET', kv: { get: kv.get } });
+    await assert.rejects(readonly.delete('row'), { code: 'bad_config' });
+    await assert.rejects(readonly.listKeys(), { code: 'bad_config' });
+    await assert.rejects(readonly.watch('row', () => {}), { code: 'bad_config' });
+  });
+
+  it('keeps KV watch events ordered and reports callback faults without losing later changes', { timeout: 2000 }, async () => {
+    const finish = Promise.withResolvers();
+    const stopped = Promise.withResolvers();
+    const consumerError = new Error('consumer could not apply first value');
+    const faults = [];
+    const events = [];
+    let stopCalls = 0;
+    const client = new NatsKvClient({
+      bucket: 'TEST_BUCKET',
+      kv: {
+        async get() { return null; },
+        async watch(options) {
+          assert.deepEqual(options, { key: 'rooms.>', include: 'updates', ignoreDeletes: false });
+          return {
+            stop() { stopCalls += 1; stopped.resolve(); },
+            async *[Symbol.asyncIterator]() {
+              yield { key: 'rooms.one', value: Buffer.from('{"active":true}'), revision: 3, operation: 'PUT' };
+              yield { key: 'rooms.one', value: Buffer.from('invalid JSON'), revision: 4, operation: 'PUT', isUpdate: true };
+              yield { key: 'rooms.one', value: Buffer.from('{"active":true}'), revision: 5, operation: 'PURGE', isUpdate: true };
+              await stopped.promise;
+            },
+          };
+        },
+      },
+    });
+    const subscription = await client.watch('rooms.', async event => {
+      events.push(event);
+      if (event.rev === 3) throw consumerError;
+      if (event.rev === 5) finish.resolve();
+    }, {
+      include: 'updates',
+      ignoreDeletes: false,
+      onError(error) { faults.push(error); throw new Error('error observer also failed'); },
+    });
+    await finish.promise;
+    await subscription.close();
+    await subscription.close();
+    assert.equal(stopCalls, 1);
+    assert.deepEqual(faults, [consumerError]);
+    assert.deepEqual(events.map(({ rev, operation, value, isUpdate }) => ({ rev, operation, value, isUpdate })), [
+      { rev: 3, operation: 'PUT', value: { active: true }, isUpdate: false },
+      { rev: 4, operation: 'PUT', value: null, isUpdate: true },
+      { rev: 5, operation: 'PURGE', value: null, isUpdate: true },
+    ]);
+  });
+
+  it('flushes subject-only subscriptions and maps their events without inventing a revision', async () => {
+    const faults = [];
+    const events = [];
+    let callback;
+    let flushes = 0;
+    let unsubscribes = 0;
+    const client = new NatsKvClient({
+      bucket: 'TEST_BUCKET',
+      kv: {
+        async get() { return null; },
+        async watch() { assert.fail('subject-only watcher used the KV consumer'); },
+      },
+      nc: {
+        subscribe(subject, options) {
+          assert.equal(subject, '$KV.TEST_BUCKET.rooms.>');
+          callback = options.callback;
+          return { unsubscribe() { unsubscribes += 1; } };
+        },
+        async flush() { flushes += 1; },
+      },
+    });
+    const watcher = await client.watch('rooms', event => { events.push(event); }, {
+      subjectOnly: true, onError: error => { faults.push(error); },
+    });
+    assert.equal(flushes, 1);
+    const error = new Error('subscription unavailable');
+    callback(error);
+    callback(null, { subject: '$KV.TEST_BUCKET.rooms.one', data: Buffer.from('{"active":true}') });
+    callback(null, { subject: '$KV.TEST_BUCKET.rooms.two', data: Buffer.from('invalid JSON') });
+    watcher.close();
+    assert.equal(unsubscribes, 1);
+    assert.deepEqual(faults, [error]);
+    assert.deepEqual(events, [
+      { key: 'rooms.one', rev: null, operation: 'PUT', value: { active: true }, isUpdate: true },
+      { key: 'rooms.two', rev: null, operation: 'PUT', value: null, isUpdate: true },
+    ]);
   });
 
   it('integrates NatsConnectionPool and NatsKvClient against real nats-server JetStream', async (t) => {
@@ -633,12 +890,17 @@ describe('NatsKvClient & NatsConnectionPool (lib/kv-nats.mjs)', () => {
       // Real-time watch
       const events = [];
       const watcher = await client.watch('watch.', (evt) => events.push(evt));
-      await client.putJson('watch.a', { step: 1 });
-      await client.delete('watch.a');
-      for (let i = 0; i < 40 && events.length < 2; i++) await sleep(25);
-      await watcher.close();
-      assert.ok(events.some((e) => e.key === 'watch.a' && e.operation === 'PUT' && e.value?.step === 1));
-      assert.ok(events.some((e) => e.key === 'watch.a' && e.operation === 'DEL'));
+      try {
+        await client.putJson('watch.a', { step: 1 });
+        // History depth one can discard the PUT before a slow watcher observes it.
+        for (let i = 0; i < 160 && events.length < 1; i++) await sleep(25);
+        assert.ok(events.some((e) => e.key === 'watch.a' && e.operation === 'PUT' && e.value?.step === 1));
+        await client.delete('watch.a');
+        for (let i = 0; i < 160 && events.length < 2; i++) await sleep(25);
+        assert.ok(events.some((e) => e.key === 'watch.a' && e.operation === 'DEL'));
+      } finally {
+        await watcher.close();
+      }
 
       // listKeys via $JS.API.STREAM.INFO.KV_<bucket>
       const alphaKeys = (await client.listKeys('alpha.')).sort();

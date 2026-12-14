@@ -10,6 +10,7 @@ import { FakeAdapter, FakeHub } from '../lib/adapters/fake.mjs';
 import { SlackAdapter } from '../lib/adapters/slack.mjs';
 import { loadConfig } from '../lib/config.mjs';
 import { createEnvelope } from '../lib/envelope.mjs';
+import { BusError } from '../lib/errors.mjs';
 import { BackboneExtension, checkExtension, checkExtensionCapabilities, scrubEvent, stampVia } from '../lib/extensions/base.mjs';
 import { extensionConformance } from '../lib/extensions/conformance.mjs';
 import { FakeExtension } from '../lib/extensions/fake.mjs';
@@ -19,6 +20,7 @@ import {
   MemoryExtensionStore,
   createAdapterEventSource,
   createNatsEventSource,
+  selectNatsBackboneConfig,
 } from '../lib/extensions/host.mjs';
 import { EXTENSION_TYPES, createExtension } from '../lib/extensions/index.mjs';
 import { SlackExtension } from '../lib/extensions/slack.mjs';
@@ -416,6 +418,106 @@ describe('extensions: ExtensionHost Chain of Responsibility, fault isolation & d
     const lines = fs.readFileSync(tapFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
     assert.equal(lines.length, 4);
     assert.equal(lines.at(-1).envelope.id, m4.id);
+  });
+
+  it('selects an explicit NATS backbone and reports misconfigured preferences', () => {
+    const local = { type: 'local' };
+    const primary = { namespace: 'primary' };
+    const secondary = { type: 'nats', namespace: 'secondary' };
+    const config = { adapters: { local, nats: primary, relay: secondary } };
+
+    assert.deepEqual(selectNatsBackboneConfig(config), { name: 'nats', config: primary });
+    assert.deepEqual(selectNatsBackboneConfig(config, 'relay'), { name: 'relay', config: secondary });
+    assert.deepEqual(selectNatsBackboneConfig({ adapters: { local, relay: secondary } }), {
+      name: 'relay', config: secondary,
+    });
+    assert.equal(selectNatsBackboneConfig({ adapters: { local } }), null);
+    assert.equal(selectNatsBackboneConfig(undefined), null);
+    for (const name of ['local', 'missing']) {
+      assert.throws(() => selectNatsBackboneConfig(config, name), {
+        code: 'bad_config', message: `backbone "${name}" is not a configured NATS adapter`,
+      });
+    }
+  });
+
+  it('resumes adapter history from its last transport cursor while deduplicating envelope IDs', async () => {
+    const historyCalls = [];
+    const sends = [];
+    let wake;
+    let closed = false;
+    const first = { id: 'first', ts: '2026-06-01T00:00:00Z' };
+    const second = { id: 'second', ts: '2026-06-01T00:01:00Z' };
+    const adapter = {
+      agent: 'reader',
+      name: 'fixture',
+      async history(filter, cursor) {
+        historyCalls.push({ filter, cursor });
+        if (cursor === undefined) return [{ cursor: 'one', envelope: first }, { cursor: 'two', envelope: first }];
+        if (cursor === 'two') return [{ cursor: 'three', envelope: second }];
+        return [];
+      },
+      async subscribe(filter, onWake) {
+        assert.deepEqual(filter, { address: 'reader', box: 'inbox' });
+        wake = onWake;
+        return () => { wake = undefined; };
+      },
+      async send(envelope, options) {
+        sends.push({ envelope, options });
+        return { id: 'receipt' };
+      },
+      async close() { closed = true; },
+    };
+    const source = createAdapterEventSource({ adapter });
+    let wakeCount = 0;
+    const unsubscribe = await source.subscribe(() => { wakeCount += 1; });
+    wake();
+    unsubscribe();
+    assert.equal(wake, undefined);
+    assert.equal(wakeCount, 1);
+
+    const older = await source.readAfter(0, 1);
+    assert.deepEqual(older.map(({ seq, cursor, source, targets }) => ({ seq, cursor, source, targets })), [
+      { seq: 1, cursor: 'one', source: 'fixture', targets: ['reader'] },
+    ]);
+    const newer = await source.readAfter(older[0].seq);
+    assert.deepEqual(newer.map(({ seq, cursor, envelope }) => ({ seq, cursor, envelope })), [
+      { seq: 2, cursor: 'three', envelope: second },
+    ]);
+    assert.deepEqual(await source.readAfter(newer[0].seq), []);
+    assert.deepEqual(historyCalls.map(({ cursor }) => cursor), [undefined, 'two', 'three']);
+
+    assert.deepEqual(await source.publish(second, { recipients: ['reader'], origin: 'bridge' }), { id: 'receipt' });
+    assert.deepEqual(sends, [{ envelope: second, options: { recipients: ['reader'], system: false, origin: 'bridge' } }]);
+    assert.deepEqual(await source.health(), { ok: true });
+    await source.close();
+    assert.equal(closed, true);
+  });
+
+  it('uses a configured publisher and preserves the adapter health result', async () => {
+    const health = { ok: false, reason: 'Offline' };
+    const post = { id: 'message' };
+    const calls = [];
+    const source = createAdapterEventSource({
+      name: 'custom',
+      adapter: {
+        async health() { return health; },
+        async send() { assert.fail('custom publisher should handle delivery'); },
+      },
+      async publish(envelope, metadata) {
+        calls.push({ envelope, metadata });
+        if (!metadata.system) throw new BusError('network', 'Publisher unavailable');
+        return { id: 'custom-receipt' };
+      },
+    });
+    assert.equal(source.name, 'custom');
+    assert.deepEqual(await source.health(), health);
+    await assert.rejects(source.publish(post), { code: 'network' });
+    assert.deepEqual(await source.publish(post, { system: true }), { id: 'custom-receipt' });
+    assert.deepEqual(calls, [
+      { envelope: post, metadata: {} },
+      { envelope: post, metadata: { system: true } },
+    ]);
+    await source.close();
   });
 
   it('can attach ExtensionHost to an Adapter stream via createAdapterEventSource', async () => {
