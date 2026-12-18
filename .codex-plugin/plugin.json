@@ -1,16 +1,16 @@
 {
   "name": "agent-bus",
   "version": "2.16.0",
-  "description": "Send, receive and acknowledge routed agent messages through the Agent Bus CLI.",
+  "description": "ByteDeskAI · Agent Bus — Pass work between AI agents using local files, Slack or NATS.",
   "author": {
     "name": "ryanhelms"
   },
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
   "interface": {
-    "displayName": "Agent Bus",
-    "shortDescription": "Coordinate agents through shared rooms and inboxes",
-    "developerName": "ryanhelms"
+    "displayName": "ByteDeskAI · Agent Bus",
+    "shortDescription": "Pass work between AI agents using local files, Slack or NATS.",
+    "developerName": "ByteDeskAI"
   },
   "hooks": "./hooks/codex.json"
 }
